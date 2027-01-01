@@ -166,6 +166,10 @@ export const MR_CASE: Record<string, string> = {
   "Comments (required when returning)": "टीप (परत पाठवताना आवश्यक)",
   "Return to drafter": "मसुदा लेखकाकडे परत पाठवा",
   "Sent back": "परत पाठवले",
+  "Plaint in Marathi": "मराठी वादपत्र",
+  "Vakalatnama in Marathi": "मराठी वकीलपत्र",
+  "Affidavit in Marathi": "मराठी प्रतिज्ञापत्र",
+  "Statement of truth in Marathi": "मराठी सत्यतेचे निवेदन",
   // PDF and e-filing bundle
   "Make PDF/A": "PDF/A बनवा",
   "PDF failed": "PDF बनला नाही",

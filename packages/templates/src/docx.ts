@@ -15,7 +15,7 @@ import {
   convertInchesToTwip,
   convertMillimetersToTwip,
 } from "docx";
-import { LEGAL_REVIEW, alphaMark, type DocModel } from "./model";
+import { LEGAL_REVIEW, listMark, type DocModel } from "./model";
 
 interface Profile {
   /** Half-points. */
@@ -172,7 +172,7 @@ export async function renderDocx(doc: DocModel, opts: { courtMargins?: CourtMarg
       b.items.forEach((t, i) =>
         children.push(
           new Paragraph({
-            children: [run(`${b.style === "alpha" ? `${alphaMark(i)})` : `${i + 1}.`}\t${t}`)],
+            children: [run(`${listMark(b.style, i)}\t${t}`)],
             alignment: AlignmentType.JUSTIFIED,
             indent: { left: 1080, hanging: 360 },
             tabStops: [{ type: "left", position: 1080 }],
@@ -234,7 +234,7 @@ export async function renderDocx(doc: DocModel, opts: { courtMargins?: CourtMarg
                   new Paragraph({
                     alignment: AlignmentType.CENTER,
                     children: [
-                      new TextRun({ font: FONT, size: 20, children: ["Page ", PageNumber.CURRENT, " of ", PageNumber.TOTAL_PAGES] }),
+                      new TextRun({ font: FONT, size: 20, children: [doc.language === "mr" ? "पान " : "Page ", PageNumber.CURRENT, doc.language === "mr" ? " / " : " of ", PageNumber.TOTAL_PAGES] }),
                     ],
                   }),
                 ],

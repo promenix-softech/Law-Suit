@@ -353,6 +353,17 @@ export default async function CasePage({ params }: PageProps<"/dashboard/cases/[
     const of = (drafts ?? []).filter((d) => d.doc_kind === kind || (kind === "affidavit" && d.doc_kind === "statement_of_truth"));
     return of.find((d) => d.language === "en") ?? of[0];
   };
+  // Marathi papers not drafted yet; the DRT has none but the notice.
+  const marathiPapers = (
+    [
+      { kind: "demand_notice", stored: ["demand_notice"], label: "Demand notice in Marathi" },
+      { kind: "plaint", stored: ["plaint"], label: "Plaint in Marathi" },
+      { kind: "vakalatnama", stored: ["vakalatnama"], label: "Vakalatnama in Marathi" },
+      c.is_commercial
+        ? { kind: "affidavit", stored: ["statement_of_truth"], label: "Statement of truth in Marathi" }
+        : { kind: "affidavit", stored: ["affidavit"], label: "Affidavit in Marathi" },
+    ] satisfies { kind: DocKind; stored: string[]; label: string }[]
+  ).filter((p) => suitSet.some((s) => s.kind === p.kind) && !(drafts ?? []).some((d) => d.language === "mr" && d.current_version > 0 && p.stored.includes(d.doc_kind)));
   const paperDrafts = suitSet.map((p) => ({ ...p, draft: draftOf(p.kind) }));
   const otherDrafts = (drafts ?? []).filter((d) => !paperDrafts.some((p) => p.draft?.id === d.id));
   const allDrafts = drafts ?? [];
@@ -898,18 +909,10 @@ export default async function CasePage({ params }: PageProps<"/dashboard/cases/[
                 // Returned papers go back one by one, after the approver's comments are dealt with.
                 drafts={allDrafts.filter((d) => d.status === "draft" && d.current_version > 0).map((d) => ({ id: d.id, label: docLabel(d.doc_kind, t) }))}
               />
-              {/* The demand notice also has a Marathi template; it is drafted and approved like any other paper. */}
-              {!allDrafts.some((d) => d.doc_kind === "demand_notice" && d.language === "mr") && (
-                <RegenerateDraft
-                  caseId={c.id}
-                  kind="demand_notice"
-                  language="mr"
-                  exists={false}
-                  approved={false}
-                  label={t("Demand notice in Marathi")}
-                  lang={lang}
-                />
-              )}
+              {/* Papers with a Marathi template: drafted and approved like any other, next to the English one that is filed. */}
+              {marathiPapers.map((p) => (
+                <RegenerateDraft key={p.kind} caseId={c.id} kind={p.kind} language="mr" exists={false} approved={false} label={t(p.label)} lang={lang} />
+              ))}
             </div>
           )}
           <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">

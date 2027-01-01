@@ -1,7 +1,8 @@
-import { formatRs, rupeesInWordsMr, toDevanagariDigits, type Paise } from "@civil-suits/domain";
+import { rupeesInWordsMr, toDevanagariDigits } from "@civil-suits/domain";
 import type { Defendant, PartyRole } from "./caption";
 import type { DemandNoticeInput } from "./demandNotice";
 import { BLANK, formatDateDot, pctBps } from "./format";
+import { ROLE_MR, digitsMr, facilityName, joinVa, partyBlocksMr, rsMr as rs } from "./marathi";
 import type { Block, DocModel } from "./model";
 
 /**
@@ -22,93 +23,6 @@ import type { Block, DocModel } from "./model";
  * The wording has not yet been settled by the advocate: the notice opens with a highlighted
  * [[LEGAL_REVIEW]] line that must be removed by whoever approves the text.
  */
-
-const ROLE_MR: Record<PartyRole, [one: string, suffix: string]> = {
-  borrower: ["कर्जदार", ""],
-  co_borrower: ["सह-कर्जदार", " (सह-कर्जदार)"],
-  guarantor: ["जामीनदार", " (जामीनदार)"],
-};
-
-/** Capacities the office writes in English; anything else is printed as entered. */
-const CAPACITY_MR: Record<string, string> = {
-  proprietor: "मालक",
-  proprietress: "मालक",
-  partner: "भागीदार",
-  director: "संचालक",
-  "managing director": "व्यवस्थापकीय संचालक",
-  "authorised signatory": "अधिकृत स्वाक्षरीकर्ता",
-  "authorized signatory": "अधिकृत स्वाक्षरीकर्ता",
-  karta: "कर्ता",
-};
-
-/** "a, b व c". */
-export function joinVa(items: string[]): string {
-  if (items.length <= 1) return items[0] ?? "";
-  return `${items.slice(0, -1).join(", ")} व ${items[items.length - 1]}`;
-}
-
-/** "रु. 9,50,000/-" from the pleading-style English figure. */
-const rs = (paise: Paise): string => formatRs(paise).replace(/^Rs\./, "रु.");
-
-const up = (s: string) => s.trim().toUpperCase();
-
-/** Facility names banks use everywhere; a name not listed is printed as the bank wrote it. */
-const FACILITY_MR: Record<string, string> = {
-  "term loan": "मुदत कर्ज",
-  "cash credit": "कॅश क्रेडिट",
-  overdraft: "ओव्हरड्राफ्ट",
-  "home loan": "गृह कर्ज",
-  "housing loan": "गृह कर्ज",
-  "vehicle loan": "वाहन कर्ज",
-  "car loan": "वाहन कर्ज",
-  "personal loan": "वैयक्तिक कर्ज",
-  "education loan": "शैक्षणिक कर्ज",
-  "gold loan": "सोने तारण कर्ज",
-  "crop loan": "पीक कर्ज",
-  "kisan credit card": "किसान क्रेडिट कार्ड",
-  "mudra loan": "मुद्रा कर्ज",
-  "business loan": "व्यवसाय कर्ज",
-  loan: "कर्ज",
-};
-const facilityName = (name: string) => FACILITY_MR[name.trim().toLowerCase()] ?? name.trim();
-
-/** Devanagari digits in every line the notice prints. */
-function digits(b: Block): Block {
-  const d = toDevanagariDigits;
-  switch (b.kind) {
-    case "para":
-    case "heading":
-      return { ...b, text: d(b.text) };
-    case "lines":
-    case "center":
-    case "signature":
-      return { ...b, lines: b.lines.map(d) };
-    case "table":
-      return { ...b, head: b.head.map(d), rows: b.rows.map((r) => r.map(d)) };
-    case "list":
-    case "boxes":
-      return { ...b, items: b.items.map(d) };
-    case "fields":
-      return { ...b, rows: b.rows.map(([k, v]): [string, string] => [d(k), d(v)]) };
-    case "sign2":
-      return { ...b, left: b.left.map(d), right: b.right.map(d) };
-    default:
-      return b;
-  }
-}
-
-function addressees(defendants: Defendant[]): Block[] {
-  const multi = defendants.length > 1;
-  return defendants.flatMap((d, i): Block[] => {
-    const blocks: Block[] = [{ kind: "lines", bold: true, lines: [`${multi ? `${i + 1}. ` : ""}${d.nameMr?.trim() || up(d.name)}${ROLE_MR[d.role][1]}`] }];
-    if (d.through) {
-      const capacity = CAPACITY_MR[d.through.capacity.trim().toLowerCase()] ?? d.through.capacity.trim();
-      blocks.push({ kind: "lines", bold: true, indent: true, lines: [`तर्फे ${capacity}`, d.through.nameMr?.trim() || up(d.through.name)] });
-    }
-    blocks.push({ kind: "lines", indent: multi, lines: [`पत्ता: ${d.addressMr?.trim() || (d.address?.trim() ? up(d.address) : BLANK)}`] });
-    return blocks;
-  });
-}
 
 /** "नोटीस घेणार क्र. 1 हे कर्जदार आहेत आणि नोटीस घेणार क्र. 2 व 3 हे जामीनदार आहेत". */
 function rolesSentence(defendants: Defendant[]): string {
@@ -147,7 +61,7 @@ export function buildDemandNoticeMr(input: DemandNoticeInput): DocModel {
     },
     { kind: "lines", align: "center", bold: true, lines: ["मागणी नोटीस"] },
     { kind: "lines", lines: ["प्रति,"] },
-    ...addressees(input.defendants),
+    ...partyBlocksMr(input.defendants, { addresses: true }),
     { kind: "lines", bold: true, lines: ["विषय: थकबाकी रक्कम वसुलीबाबत मागणी नोटीस."] },
     { kind: "para", text: "महोदय / महोदया," },
     {
@@ -222,6 +136,6 @@ export function buildDemandNoticeMr(input: DemandNoticeInput): DocModel {
           ...(office.contact ? [`संपर्क: ${toDevanagariDigits(office.contact)}`] : []),
         ]
       : undefined,
-    blocks: blocks.map(digits),
+    blocks: blocks.map(digitsMr),
   };
 }
