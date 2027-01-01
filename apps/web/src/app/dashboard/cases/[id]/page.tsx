@@ -949,7 +949,7 @@ export default async function CasePage({ params }: PageProps<"/dashboard/cases/[
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="font-semibold">
-                          {docLabel(d.doc_kind, t)} <span className="muted text-xs uppercase">{d.language}</span>
+                          {docLabel(d.doc_kind, t)} <span className="muted text-xs uppercase">{lang === "mr" ? t(d.language === "mr" ? "Marathi" : "English") : d.language}</span>
                         </p>
                         <p className="muted text-xs">
                           v{latest.version} · {fmtDate(latest.created_at, lang)}

@@ -119,6 +119,7 @@ export function buildDemandNoticeMr(input: DemandNoticeInput): DocModel {
 
   return {
     templateId: "demand_notice.mr",
+    language: "mr",
     layout: "letter",
     version: 2,
     effectiveFrom: "2026-11-11",
