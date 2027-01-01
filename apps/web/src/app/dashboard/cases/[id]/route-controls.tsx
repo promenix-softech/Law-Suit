@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { SUIT_ROUTE_DECISIONS, type SuitRouteDecision } from "@civil-suits/domain";
-import type { Lang } from "@/lib/i18n";
+import { messageTranslator, type Lang } from "@/lib/i18n";
 import type { ActionResult } from "./actions";
 import { decideSuitRoute } from "./route-actions";
 
@@ -60,6 +60,7 @@ export interface RouteView {
 /** The advocate's choice of route for a bank claim of ₹3 lakh or more: nothing is preselected. */
 export function SuitRoutePanel({ v, lang }: { v: RouteView; lang: Lang }) {
   const t = TEXT[lang === "mr" ? "mr" : "en"];
+  const say = messageTranslator(lang);
   const router = useRouter();
   const [route, setRoute] = useState<SuitRouteDecision | null>(v.current);
   const [reason, setReason] = useState(v.reason ?? "");
@@ -116,7 +117,7 @@ export function SuitRoutePanel({ v, lang }: { v: RouteView; lang: Lang }) {
           </button>
         </>
       )}
-      {result && (result.ok ? <p className="text-emerald-700 dark:text-emerald-300">✓ {result.message}</p> : <p className="text-red-600 dark:text-red-400">{result.error}</p>)}
+      {result && (result.ok ? <p className="text-emerald-700 dark:text-emerald-300">✓ {result.message && say(result.message)}</p> : <p className="text-red-600 dark:text-red-400">{say(result.error)}</p>)}
     </div>
   );
 }

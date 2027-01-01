@@ -27,9 +27,15 @@ begin
     return new;
   end if;
   -- A drafter cannot quietly drop Section 12A from a commercial claim: it goes only with a decision,
-  -- urgent interim relief, or a claim that is no longer in the commercial range.
-  if auth.uid() is not null and old.needs_12a and not new.needs_12a and not new.urgent_interim_relief
-     and new.suit_route is distinct from 'summary_civil' and new.claim_amount_paise >= 30000000 and new.claim_amount_paise < 200000000
+  -- urgent interim relief, or a claim known to be outside the commercial range. An emptied claim
+  -- is not known to be outside it; and a claim that comes into the range must carry the flag. A
+  -- case already in the range without the flag (opened before this rule) can still be edited.
+  if auth.uid() is not null and not new.needs_12a and not new.urgent_interim_relief
+     and new.suit_route is distinct from 'summary_civil'
+     and coalesce(new.claim_amount_paise, 30000000) >= 30000000 and coalesce(new.claim_amount_paise, 30000000) < 200000000
+     and (old.needs_12a or (new.claim_amount_paise is not null and (
+       old.urgent_interim_relief or old.suit_route is not distinct from 'summary_civil'
+       or old.claim_amount_paise is null or old.claim_amount_paise < 30000000 or old.claim_amount_paise >= 200000000)))
      and not public.has_role('admin') then
     raise exception 'Section 12A mediation can be dropped only by the advocate''s decision on the route' using errcode = '42501';
   end if;
