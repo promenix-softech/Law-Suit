@@ -348,3 +348,17 @@ See `docs/open-questions.md`.
 - Court-fee slabs below ₹1 lakh; cap (₹3L vs ₹10L)
 - Advocates' Welfare Fund stamp amount (statute ₹20)
 - Order XXXVII exact averment; Marathi legal terms marked †
+
+## Case from the bank's file, GST invoices, Android (2 Jan 2027, branch w-intake)
+- [x] Flow tests without Docker: `pnpm test:flows` (`scripts/test-flows.sh`) runs the server code of whole flows against a throwaway Postgres with every migration, as the signed-in user (RLS on), with a local stand-in for Sarvam. 12 cases for the intake, 2 for invoices
+- [x] Intake, fixed: a failed file move or save no longer throws away the values the admin checked; a busy reader or a lost connection is asked again instead of deleting the upload; a failed "apply" is shown, not hidden; an unticked value that is too long no longer blocks opening; partly read and empty files say so; an amount of 0 is refused
+- [x] Several guarantors: one field, separated by `;`, one party each with their own address. Correcting a misread guarantor renames that party instead of adding another defendant
+- [x] Review warnings (never a block): dates out of order or in the future, outstanding with a digit too many or too few, guarantor = borrower, guarantors run together
+- [x] Branch: by IFSC; by name only within the same bank, when exactly one fits; an unknown branch says so, with a link to Masters
+- [x] GST invoices: `20270101010000_invoice_gst_required` finishes the open step of 17 Nov (old function dropped, `platform_invoices` returns the kept details) and refuses an invoice without the supplier's GSTIN, the SAC or the office's address. The page lists what is missing. Checked on a fresh database and on a copy of the hosted state
+- [x] Android: target API 36, version files, signing key read from outside the repo, Play drafts in `docs/play-store/`
+- [ ] Hosted demo database: apply `20270101010000` BEFORE deploying this web version (the new "Save prices" passes the address; the old web version keeps working with the new functions)
+- [ ] Owner, once registered: `BILLING_SUPPLIER_GSTIN` and `BILLING_SUPPLIER_ADDRESS` in Vercel; the SAC from the CA
+- [ ] Android: neither app has been built with these changes (no SDK in the cloud); steps in `docs/play-store/build-on-laptop.md`
+- [ ] The new review screen has not been clicked through in a browser (the e2e job needs Docker)
+- [ ] A bank file of more than 10 pages is refused by the reader: split it first

@@ -13,5 +13,10 @@ next-env.d.ts
 /data/
 /samples-real/
 *.pem
+# Android signing keys live outside the repository (docs/play-store/build-on-laptop.md)
+*.jks
+*.keystore
+*.p12
+keystore.properties
 supabase/.temp/
 supabase/.branches/

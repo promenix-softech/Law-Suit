@@ -2,11 +2,14 @@ import "server-only";
 
 export { parseSlabs } from "@civil-suits/domain";
 
-/** Supplier (Promenix) details for invoices; GSTIN is set in the environment once registered. */
+/**
+ * Supplier (Promenix) details for invoices, set in the environment once registered. Without the
+ * GSTIN and the registered address no invoice can be issued (`invoiceGaps`).
+ */
 export const SUPPLIER = {
-  name: process.env.BILLING_SUPPLIER_NAME ?? "Promenix Softech LLP",
-  address: process.env.BILLING_SUPPLIER_ADDRESS ?? "Pune, Maharashtra",
-  gstin: process.env.BILLING_SUPPLIER_GSTIN ?? null,
+  name: process.env.BILLING_SUPPLIER_NAME?.trim() || "Promenix Softech LLP",
+  address: process.env.BILLING_SUPPLIER_ADDRESS?.trim() || null,
+  gstin: process.env.BILLING_SUPPLIER_GSTIN?.trim().toUpperCase() || null,
   state: "27", // Maharashtra
 };
 

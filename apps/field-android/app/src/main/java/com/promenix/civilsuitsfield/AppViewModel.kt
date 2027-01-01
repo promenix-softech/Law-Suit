@@ -337,6 +337,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 proofBytes = bytes
                 _state.update { it.copy(preparingProof = false, proof = Proof(taskId, preview)) }
+            } catch (e: IOException) {
+                // A file problem, not a network one: friendly() would blame the internet connection.
+                _state.update { it.copy(preparingProof = false, message = "Could not read the photo. Take or choose it again.") }
             } catch (e: Exception) {
                 _state.update { it.copy(preparingProof = false, message = friendly(e)) }
             }

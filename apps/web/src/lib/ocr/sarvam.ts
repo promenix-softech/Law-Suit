@@ -154,6 +154,12 @@ function stripTags(s: string): string {
   return out;
 }
 
+/** A busy or unreachable provider (or no answer at all): worth asking again, unlike a refusal. */
+export function isTransient(e: unknown): boolean {
+  const status = (e as { statusCode?: number })?.statusCode;
+  return status == null || status === 408 || status === 429 || status >= 500;
+}
+
 /** Turns SDK/HTTP errors into a message safe to show the user (no keys, no payloads). */
 export function ocrErrorMessage(e: unknown): string {
   const status = (e as { statusCode?: number })?.statusCode;

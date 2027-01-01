@@ -123,6 +123,7 @@ fun ProfileTab(state: UiState, onLockNow: () -> Unit, onSignOut: () -> Unit) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     GradientButton("Lock now", onClick = onLockNow, modifier = Modifier.fillMaxWidth())
                     GhostButton("Sign out", onClick = onSignOut, modifier = Modifier.fillMaxWidth(), color = Palette.Coral)
+                    PrivacyPolicyLink(Modifier.align(Alignment.CenterHorizontally))
                     Text(
                         "Civil Suits Field ${BuildConfig.VERSION_NAME} · Promenix Softech LLP",
                         color = Palette.Muted,

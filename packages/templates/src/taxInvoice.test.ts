@@ -10,12 +10,12 @@ function input(recipientState: string): TaxInvoiceInput {
   ];
   const t = invoiceTotals(lines, "27", recipientState);
   return {
-    supplier: { name: "Promenix Softech LLP", address: "Synthetic address, Pune", gstin: null, state: "27" },
+    supplier: { name: "Promenix Softech LLP", address: "Synthetic address, Pune", gstin: "27AAPFU0939F1ZV", state: "27" },
     recipient: { name: "Demo Advocates (Synthetic)", address: null, gstin: "27AAPFU0939F1ZV", state: recipientState },
     invoiceNo: "PS/2026-27/0001",
     invoiceDate: "2026-11-01",
     period: { start: "2026-10-01", end: "2026-10-31" },
-    sacCode: null,
+    sacCode: "998213",
     lines: lines.map((l) => ({ ...l, amountPaise: l.qty * l.ratePaise })),
     taxablePaise: t.taxablePaise,
     cgstPaise: t.cgst,
@@ -41,5 +41,11 @@ describe("buildTaxInvoice", () => {
     const t = toPlainText(buildTaxInvoice(input("29")));
     expect(t).toContain("IGST @ 18%: ₹18,000.00");
     expect(t).not.toContain("CGST");
+  });
+
+  it("is never made without the supplier's GSTIN or the SAC", () => {
+    const i = input("27");
+    expect(() => buildTaxInvoice({ ...i, supplier: { ...i.supplier, gstin: "" } })).toThrow(/GSTIN/);
+    expect(() => buildTaxInvoice({ ...i, sacCode: "" })).toThrow(/SAC/);
   });
 });
