@@ -16,3 +16,6 @@ export function drtFee(amountPaise: Paise): Paise {
   }
   return Math.min(fee, rupees(1_50_000));
 }
+
+/** Application for an interlocutory order: DRT (Procedure) Rules, 1993, r. 7(2), item 4. */
+export const DRT_IA_FEE: Paise = rupees(250);

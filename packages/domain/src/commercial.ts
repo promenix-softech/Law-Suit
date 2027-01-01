@@ -30,23 +30,52 @@ export function commercialCheck(input: CommercialCheckInput): CommercialCheckRes
 
 /**
  * How the office files bank-recovery suits — an office setting, chosen by its admin.
- * "summary_suit": Order XXXVII summary suit in the civil court (the office's own practice);
- * "commercial": commercial suit with Sec 12A mediation once the specified value reaches ₹3 lakh.
+ * "summary_suit": by Order XXXVII summary procedure; "commercial": as regular commercial suits.
+ * From ₹3 lakh the setting picks only the procedure. Order XXXVII is no way round Section 12A
+ * mediation (the suit in Patil Automation v. Rakheja, SC 17.08.2022, was itself a commercial suit
+ * under Order XXXVII), so leaving the Commercial Courts Act is never the setting's choice: only the
+ * advocate can record it on the case, with a reason (SuitRouteDecision "summary_civil").
  */
 export type BankClaimForum = "summary_suit" | "commercial";
 export type SuitKind = "ordinary" | "summary_o37" | "commercial";
+
+/**
+ * The advocate's recorded choice for a bank claim of ₹3 lakh or more (below the DRT limit):
+ * - "commercial": regular commercial suit, Sec 12A mediation first;
+ * - "commercial_summary": Order XXXVII suit filed as a commercial suit, Sec 12A mediation first;
+ * - "summary_civil": Order XXXVII suit in the civil court without mediation, because in the
+ *   advocate's opinion this is not a commercial dispute. Unsettled for personal, home and vehicle
+ *   loans; the plaint may be returned or rejected. Needs a written reason.
+ */
+export const SUIT_ROUTE_DECISIONS = ["commercial", "commercial_summary", "summary_civil"] as const;
+export type SuitRouteDecision = (typeof SUIT_ROUTE_DECISIONS)[number];
 
 export interface SuitRoute {
   suitType: SuitKind;
   isCommercial: boolean;
   needs12A: boolean;
+  /** The advocate still has to choose the route; until then the case is treated as commercial. */
+  decisionPending: boolean;
 }
 
-/** The suit type a case gets under the office's forum setting; an ordinary suit chosen by hand stays ordinary. */
-export function suitRoute(check: CommercialCheckResult, forum: BankClaimForum, current: SuitKind | null): SuitRoute {
-  if (forum === "commercial") {
-    if (check.isCommercial) return { suitType: "commercial", isCommercial: true, needs12A: check.needs12A };
-    return { suitType: current === "commercial" || current == null ? "ordinary" : current, isCommercial: false, needs12A: false };
+/** The route of a case: the advocate's decision where there is one, else the office's setting on the safe side. */
+export function suitRoute(
+  check: CommercialCheckResult,
+  forum: BankClaimForum,
+  current: SuitKind | null,
+  decision: SuitRouteDecision | null = null,
+): SuitRoute {
+  if (!check.isCommercial) {
+    const suitType =
+      forum === "commercial" ? (current === "commercial" || current == null ? "ordinary" : current) : current === "ordinary" ? "ordinary" : "summary_o37";
+    return { suitType, isCommercial: false, needs12A: false, decisionPending: false };
   }
-  return { suitType: current === "ordinary" ? "ordinary" : "summary_o37", isCommercial: false, needs12A: false };
+  if (decision === "summary_civil") return { suitType: "summary_o37", isCommercial: false, needs12A: false, decisionPending: false };
+  const summary = decision ? decision === "commercial_summary" : forum === "summary_suit";
+  return {
+    suitType: summary ? "summary_o37" : "commercial",
+    isCommercial: true,
+    needs12A: check.needs12A,
+    decisionPending: decision == null && forum === "summary_suit",
+  };
 }
