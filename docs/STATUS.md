@@ -300,10 +300,11 @@ Owner's request (15 Nov): approval requests in a window of their own; more contr
 - [ ] Owner: Hostinger DNS → CNAME `nirmal.civilsuits` → `cname.vercel-dns.com`; remove `satyam.civilsuits.promenix.in` from the Vercel project (the owner dropped the second demo office, 6 Nov; its demo data is to be deleted from the demo DB); then Vercel env `FIRM_SUBDOMAINS=1`; Supabase redirect URLs: add `https://*.civilsuits.promenix.in/auth/set-password`
 
 ## Document worker ready for a server (1 Jan 2027)
-- [x] Run for the first time in its real images against a full local stack; 69 worker tests and `local-check` (PDF/A, bundle, filing record, bulk upload, ZIP) pass on demo data. Findings and design: `docs/adr/0003-worker-sandbox-and-leases.md`
+- [x] Run for the first time in its real images against a full local stack; 71 worker tests and `local-check` (PDF/A, bundle, filing record, bulk upload, ZIP) pass on demo data. Findings and design: `docs/adr/0003-worker-sandbox-and-leases.md`
 - [x] Migration `20270101010000_worker_leases` (renewable leases, delayed retries, dead jobs closed) — **not yet applied to the live DB**; apply it before the worker starts
 - [x] Converters in their own container without network or keys; job files only in memory; health checks; install steps in `docs/runbooks/worker-server.md`
 - [x] Bulk upload: account numbers and names read from tables and letters; the demo bank files split correctly with Marathi OCR on (before: 6 groups instead of 2)
+- [x] Independent security review: 3 high and 2 medium findings (hostile page text hanging the worker, a taken-over converter reaching later jobs, key change not taking effect, held-back package fixes, memory on large bundles) fixed and retested
 - [ ] Owner: choose and buy the server, create the `doc-worker` key, run `deploy/worker/setup-host.sh`
 
 ## Next (Phase 1)

@@ -523,7 +523,10 @@ insert into public.doc_jobs (id, org_id, case_id, kind, payload, created_by) val
    'c0000000-0000-0000-0000-000000000002', 'draft_pdf', '{"draft_version_id":"f0000000-0000-0000-0000-000000000002"}',
    '00000000-0000-0000-0000-0000000000d2');
 select count(*) from public.claim_doc_job();
+create temp table audit_before on commit drop as select count(*) as n from public.audit_log;
+update public.doc_jobs set locked_at = now() - interval '1 minute' where id = 'a0000000-0000-0000-0000-000000000003';
 select pg_temp.expect(public.heartbeat_doc_job('a0000000-0000-0000-0000-000000000003', 1), 'the worker renews its lease');
+select pg_temp.expect((select count(*) from public.audit_log) = (select n from audit_before), 'renewing a lease is not written to the audit log');
 update public.doc_jobs set locked_at = now() - interval '20 minutes' where id = 'a0000000-0000-0000-0000-000000000003';
 select pg_temp.expect((select attempts from public.claim_doc_job()) = 2, 'a job whose worker went silent is taken over');
 select pg_temp.expect(not public.heartbeat_doc_job('a0000000-0000-0000-0000-000000000003', 1), 'the first worker learns it lost the job');
@@ -542,6 +545,7 @@ select pg_temp.expect((select status from public.doc_jobs where id = 'a0000000-0
 select public.release_doc_job('a0000000-0000-0000-0000-000000000003', 2);
 select pg_temp.expect((select status = 'queued' and attempts = 1 from public.doc_jobs where id = 'a0000000-0000-0000-0000-000000000003'),
   'a worker shutting down hands the job back without using up the attempt');
+select pg_temp.expect((select count(*) from public.audit_log) > (select n from audit_before), 'a change of state is');
 select count(*) from public.claim_doc_job();
 select public.fail_doc_job('a0000000-0000-0000-0000-000000000003', 'network', 2);
 select pg_temp.expect((select count(*) from public.claim_doc_job()) = 0, 'a failed attempt waits before the next one');

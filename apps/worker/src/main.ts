@@ -23,6 +23,7 @@ import {
   type ClaimedBatch,
 } from "./supabase";
 import { sweepJobDirs, ToolError, withDeadline } from "./tools";
+import { startWatchdog } from "./watchdog";
 
 const IDLE_MS = Number(process.env.POLL_INTERVAL_MS ?? 5000);
 /** Wall clock of one job; a converter still running then is killed. */
@@ -79,6 +80,7 @@ function work<T>(beat: () => Promise<boolean>, fn: () => Promise<T>): Promise<T>
 }
 
 async function main() {
+  startWatchdog();
   const sb = serviceClient();
   const store = supabaseStore(sb);
   const db = supabaseDb(sb);

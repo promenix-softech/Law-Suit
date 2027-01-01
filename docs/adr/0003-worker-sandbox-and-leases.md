@@ -14,7 +14,9 @@ files from outside.
 ## Decision
 - **Two containers.** `worker` holds the key and talks to Supabase; it contains no converter.
   `converter` runs the tools; it has no network, no key, and refuses to start if given one. Both are
-  read-only, without capabilities, as different users. The worker asks for one tool run per
+  read-only, as different users. The worker and the tools have no capabilities; the small service
+  that starts the tools keeps three (SETUID, SETGID, KILL), so they run as a user of their own, and
+  everything they left running is killed after each run. If something survives, the container restarts. The worker asks for one tool run per
   connection on a Unix socket; the request names a known tool and one job directory.
 - **Files pass through a memory-backed volume** that only these two can enter. The worker writes with
   `O_EXCL` and reads regular files with `O_NOFOLLOW`, so a planted link cannot make it upload its key.
@@ -22,15 +24,16 @@ files from outside.
   a worker that lost a job cannot finish it. Claiming closes jobs that died three times.
 - **Retries** wait 1 and 4 minutes. A `JobError` (something a person must fix) fails at once and names
   the annexure. Shutdown hands the job back without counting the attempt.
-- **Limits:** 60 minutes per job, 1,000 pages per bundle, 300 per annexure, memory and process limits
+- **A stuck worker** (main thread blocked for 2 minutes) is ended by a watchdog thread and restarted.
+- **Limits:** 60 minutes per job, 400 MB of scans per bundle, 1,000 pages per bundle, 300 per annexure, memory and process limits
   per container. A bundle over 25 MB is merged again with scans at 200, then 150 dpi, and
   `output_meta.imageDpi` records it.
 - In development and tests (`CONVERTER_SOCKET` unset) the same code runs the tools in-process.
 
 ## Consequences
-- The open condition of ADR 0002 is met. What remains shared: a subverted converter could still
-  disturb later jobs until it restarts, though it has no way to send anything out. gVisor or one
-  container per job would close that, if it is ever needed.
+- The open condition of ADR 0002 is met. A subverted tool sees the files of its own job only, and can
+  spoil only that job's output. What remains is a flaw in the Linux kernel itself; gVisor or a
+  virtual machine per job would be the next step, if it is ever needed.
 - The key still has full service-role rights in Supabase, as the storage and queue functions need.
   A dedicated, separately revocable key limits the damage of a leak in time, not in scope.
 - Reducing scans below 300 dpi departs from the e-filing guideline. It happens only when the file

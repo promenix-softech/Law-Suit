@@ -131,6 +131,22 @@ language sql security definer set search_path = '' as $$
    where id = p_batch and status in ('splitting', 'applying') and attempts = p_attempt
 $$;
 
+-- ---------------------------------------------------------------- audit
+-- A renewed lease is not an event worth keeping for ever (one row a minute per running job).
+drop trigger doc_jobs_audit on public.doc_jobs;
+create trigger doc_jobs_audit after insert or delete on public.doc_jobs
+for each row execute function public.audit_row();
+create trigger doc_jobs_audit_update after update on public.doc_jobs for each row
+when ((to_jsonb(old) - 'locked_at' - 'updated_at') is distinct from (to_jsonb(new) - 'locked_at' - 'updated_at'))
+execute function public.audit_row();
+
+drop trigger batches_audit on public.batches;
+create trigger batches_audit after insert or delete on public.batches
+for each row execute function public.audit_row();
+create trigger batches_audit_update after update on public.batches for each row
+when ((to_jsonb(old) - 'locked_at' - 'updated_at') is distinct from (to_jsonb(new) - 'locked_at' - 'updated_at'))
+execute function public.audit_row();
+
 -- ---------------------------------------------------------------- privileges
 revoke execute on function public.claim_doc_job() from public, anon, authenticated;
 revoke execute on function public.heartbeat_doc_job(uuid, int) from public, anon, authenticated;

@@ -57,7 +57,7 @@ be ready within a minute or two, with bookmarks and page numbers.
 | Is it well? | `sudo docker ps` (both must say *healthy*) |
 | What did it do? | `sudo docker logs --since 1h civil-suits-worker-worker-1` (ids only, never names) |
 | Update | `sudo bash deploy/worker/update.sh` (monthly at least: it also brings security fixes) |
-| Go back | `sudo git checkout <older version> && sudo bash deploy/worker/update.sh --no-pull` |
+| Go back | `sudo git checkout <older version> && sudo bash deploy/worker/update.sh --no-pull`. Before the next normal update: `sudo git checkout -` |
 | Stop / start | `sudo docker stop -t 90 civil-suits-worker-worker-1` / `sudo docker start civil-suits-worker-worker-1` |
 | New key | `sudo rm /etc/civil-suits/service-role.key && sudo bash deploy/worker/setup-host.sh`, then revoke the old one in Supabase |
 

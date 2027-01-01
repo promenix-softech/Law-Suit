@@ -10,9 +10,12 @@ cd "$ROOT"
 compose() { docker compose -f deploy/worker/compose.yml --env-file "$ENV_FILE" "$@"; }
 
 if [ "${1:-}" != "--no-pull" ]; then git pull --ff-only; fi
-# --pull: security fixes of the base image come in with every update.
-compose build --pull
-compose up -d --remove-orphans
+# --pull and the week: security fixes of the base images and of the converters come in.
+compose build --pull --build-arg "PACKAGES_AS_OF=$(date +%G-%V)"
+# Down first: a new key or job folder size takes effect only in new containers and volumes. The
+# volumes hold nothing but the files of the running job, which goes back to the queue.
+compose down --volumes --remove-orphans
+compose up -d
 docker image prune -f > /dev/null
 
 echo "Waiting for the worker to reach the queue…"
