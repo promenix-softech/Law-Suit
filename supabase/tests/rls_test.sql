@@ -684,9 +684,10 @@ insert into public.usage_events (org_id, case_id, kind, qty, created_at) values
   ('11111111-1111-1111-1111-111111111111', 'c0000000-0000-0000-0000-000000000001', 'suit_pack', 1, '2026-10-05T06:00:00Z'),
   ('11111111-1111-1111-1111-111111111111', 'c0000000-0000-0000-0000-000000000001', 'suit_pack', 1, '2026-10-09T06:00:00Z'),
   ('11111111-1111-1111-1111-111111111111', 'c0000000-0000-0000-0000-000000000002', 'suit_pack', 1, '2026-09-30T20:00:00Z');
-insert into public.invoices (id, org_id, invoice_no, fy, period_start, period_end, lines, taxable_paise, cgst_paise, sgst_paise, total_paise)
+insert into public.invoices (id, org_id, invoice_no, fy, period_start, period_end, lines, taxable_paise, cgst_paise, sgst_paise, total_paise,
+                             recipient_state, recipient_address, sac_code, supplier_gstin)
 values ('b1000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'PS/2026-27/0001', '2026-27',
-        '2026-10-01', '2026-10-31', '[]', 10000000, 900000, 900000, 11800000);
+        '2026-10-01', '2026-10-31', '[]', 10000000, 900000, 900000, 11800000, '27', 'Synthetic address, Pune', '998213', '27AAPFU0939F1ZV');
 
 begin;
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
@@ -716,8 +717,10 @@ begin
   perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', true);
   set local role authenticated;
   begin
-    insert into public.invoices (org_id, invoice_no, fy, period_start, period_end, lines, taxable_paise, total_paise)
-    values ('11111111-1111-1111-1111-111111111111', 'X/1', '2026-27', '2026-11-01', '2026-11-30', '[]', 0, 0);
+    insert into public.invoices (org_id, invoice_no, fy, period_start, period_end, lines, taxable_paise, total_paise,
+                                 recipient_state, recipient_address, sac_code, supplier_gstin)
+    values ('11111111-1111-1111-1111-111111111111', 'X/1', '2026-27', '2026-11-01', '2026-11-30', '[]', 0, 0,
+            '27', 'Synthetic address, Pune', '998213', '27AAPFU0939F1ZV');
     raise exception 'FAIL: admin wrote an invoice';
   exception when insufficient_privilege then
     raise notice 'ok - app users cannot write invoices';
@@ -2671,7 +2674,7 @@ exception when insufficient_privilege then
 end $$;
 do $$
 begin
-  perform public.platform_issue_invoice('11111111-1111-1111-1111-111111111111', 'PS', null, '2030-01-01', '2030-01-31',
+  perform public.platform_issue_invoice('11111111-1111-1111-1111-111111111111', 'PS', '27AAPFU0939F1ZV', '2030-01-01', '2030-01-31',
     '[{"description": "x", "qty": 1, "ratePaise": 0, "amountPaise": 0}]', 0, 0, 0, 0, 0);
   raise exception 'FAIL: an office admin issued an invoice';
 exception when insufficient_privilege then
@@ -2705,10 +2708,48 @@ select pg_temp.expect(public.billable_suit_packs('22222222-2222-2222-2222-222222
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000e9');
 select public.platform_set_billing_plan('22222222-2222-2222-2222-222222222222', '2026-01-01',
   '[{"upTo": null, "ratePaise": 0}]', 100000, null, '29', null);
+do $$
+begin
+  perform public.platform_issue_invoice('22222222-2222-2222-2222-222222222222', 'PS', '27AAPFU0939F1ZV', '2030-01-01', '2030-01-31',
+    '[{"description": "Monthly fee", "qty": 1, "ratePaise": 100, "amountPaise": 100}]', 100, 0, 0, 18, 118);
+  raise exception 'FAIL: an invoice went out without a SAC';
+exception when check_violation then
+  if sqlerrm <> 'gst: SAC missing' then raise; end if;
+  raise notice 'ok - no invoice without a SAC code';
+end $$;
+select public.platform_set_billing_plan('22222222-2222-2222-2222-222222222222', '2026-01-01',
+  '[{"upTo": null, "ratePaise": 0}]', 100000, null, '29', '998213');
+do $$
+begin
+  perform public.platform_issue_invoice('22222222-2222-2222-2222-222222222222', 'PS', '27AAPFU0939F1ZV', '2030-01-01', '2030-01-31',
+    '[{"description": "Monthly fee", "qty": 1, "ratePaise": 100, "amountPaise": 100}]', 100, 0, 0, 18, 118);
+  raise exception 'FAIL: an invoice went out without the office''s address';
+exception when check_violation then
+  if sqlerrm <> 'gst: recipient address missing' then raise; end if;
+  raise notice 'ok - no invoice without the office''s address';
+end $$;
+select public.platform_set_billing_plan('22222222-2222-2222-2222-222222222222', '2026-01-01',
+  '[{"upTo": null, "ratePaise": 0}]', 100000, null, '29', '998213', 'Synthetic address, Bengaluru');
+do $$
+declare g text;
+begin
+  foreach g in array array[null, '', '29AAPFU0939F1ZV', 'NOT-A-GSTIN'] loop
+    begin
+      perform public.platform_issue_invoice('22222222-2222-2222-2222-222222222222', 'PS', g, '2030-01-01', '2030-01-31',
+        '[{"description": "Monthly fee", "qty": 1, "ratePaise": 100, "amountPaise": 100}]', 100, 0, 0, 18, 118);
+      raise exception 'FAIL: an invoice went out with supplier GSTIN %', g;
+    exception when check_violation then
+      if sqlerrm <> 'gst: supplier GSTIN missing' then raise; end if;
+    end;
+  end loop;
+  raise notice 'ok - no invoice without the supplier''s own GSTIN';
+end $$;
+select pg_temp.expect((select count(*) from public.platform_invoices('22222222-2222-2222-2222-222222222222')) = 0,
+  'a refused invoice uses up no number');
 select public.platform_set_billing_plan('11111111-1111-1111-1111-111111111111', '2026-01-01',
-  '[{"upTo": 100, "ratePaise": 150000}, {"upTo": null, "ratePaise": 60000}]', 1000000, null, '27', '998213');
+  '[{"upTo": 100, "ratePaise": 150000}, {"upTo": null, "ratePaise": 60000}]', 1000000, null, '27', '998213', 'Synthetic address, Pune');
 select public.platform_set_billing_plan('11111111-1111-1111-1111-111111111111', '2026-01-01',
-  '[{"upTo": null, "ratePaise": 60000}]', 500000, null, '27', '998213');
+  '[{"upTo": null, "ratePaise": 60000}]', 500000, null, '27', '998213', 'Synthetic address, Pune');
 select pg_temp.expect(
   (select count(*) = 1 and min(minimum_paise) = 500000 from public.platform_billing_plans('11111111-1111-1111-1111-111111111111')),
   'the super admin sets an office''s billing plan; the same start date replaces it');
@@ -2716,7 +2757,7 @@ select pg_temp.expect(public.billable_suit_packs('11111111-1111-1111-1111-111111
   'the super admin can count an office''s suit packs');
 do $$
 begin
-  perform public.platform_issue_invoice('11111111-1111-1111-1111-111111111111', 'PS', null, '2030-01-01', '2030-01-31',
+  perform public.platform_issue_invoice('11111111-1111-1111-1111-111111111111', 'PS', '27AAPFU0939F1ZV', '2030-01-01', '2030-01-31',
     '[{"description": "Monthly fee", "qty": 2, "ratePaise": 100, "amountPaise": 300}]', 300, 27, 27, 0, 354);
   raise exception 'FAIL: a line with a wrong amount was accepted';
 exception when check_violation then
@@ -2724,7 +2765,7 @@ exception when check_violation then
 end $$;
 do $$
 begin
-  perform public.platform_issue_invoice('11111111-1111-1111-1111-111111111111', 'PS', null, '2030-01-01', '2030-01-31',
+  perform public.platform_issue_invoice('11111111-1111-1111-1111-111111111111', 'PS', '27AAPFU0939F1ZV', '2030-01-01', '2030-01-31',
     '[{"description": "Monthly fee", "qty": 1, "ratePaise": 100, "amountPaise": 100}]', 999, 0, 0, 0, 999);
   raise exception 'FAIL: lines not adding up were accepted';
 exception when check_violation then
@@ -2732,7 +2773,7 @@ exception when check_violation then
 end $$;
 do $$
 begin
-  perform public.platform_issue_invoice('11111111-1111-1111-1111-111111111111', 'PS', null, '2030-01-01', '2030-01-31',
+  perform public.platform_issue_invoice('11111111-1111-1111-1111-111111111111', 'PS', '27AAPFU0939F1ZV', '2030-01-01', '2030-01-31',
     '[{"description": "Monthly fee", "qty": 1, "ratePaise": 100, "amountPaise": 100}]', 100, 0, 0, 18, 118);
   raise exception 'FAIL: IGST inside Maharashtra was accepted';
 exception when check_violation then
@@ -2740,16 +2781,16 @@ exception when check_violation then
 end $$;
 do $$
 begin
-  perform public.platform_issue_invoice('11111111-1111-1111-1111-111111111111', 'PSXY', null, '2030-01-01', '2030-01-31',
+  perform public.platform_issue_invoice('11111111-1111-1111-1111-111111111111', 'PSXY', '27AAPFU0939F1ZV', '2030-01-01', '2030-01-31',
     '[{"description": "Monthly fee", "qty": 1, "ratePaise": 100, "amountPaise": 100}]', 100, 9, 9, 0, 118);
   raise exception 'FAIL: a 4-character prefix was accepted';
 exception when check_violation then
   raise notice 'ok - the invoice prefix is at most 3 characters';
 end $$;
-create temp table inv1 as select * from public.platform_issue_invoice('11111111-1111-1111-1111-111111111111', 'PS', null,
+create temp table inv1 as select * from public.platform_issue_invoice('11111111-1111-1111-1111-111111111111', 'PS', '27AAPFU0939F1ZV',
   '2030-01-01', '2030-01-31', '[{"description": "Monthly fee", "qty": 1, "ratePaise": 500000, "amountPaise": 500000}]',
   500000, 45000, 45000, 0, 590000);
-create temp table inv2 as select * from public.platform_issue_invoice('22222222-2222-2222-2222-222222222222', 'PS', null,
+create temp table inv2 as select * from public.platform_issue_invoice('22222222-2222-2222-2222-222222222222', 'PS', '27AAPFU0939F1ZV',
   '2030-01-01', '2030-01-31', '[{"description": "Monthly fee", "qty": 1, "ratePaise": 100000, "amountPaise": 100000}]',
   100000, 0, 0, 18000, 118000);
 select pg_temp.expect(
@@ -2758,7 +2799,7 @@ select pg_temp.expect(
   'invoice numbers run in one sequence across offices');
 do $$
 begin
-  perform public.platform_issue_invoice('11111111-1111-1111-1111-111111111111', 'PS', null, '2030-01-01', '2030-01-31',
+  perform public.platform_issue_invoice('11111111-1111-1111-1111-111111111111', 'PS', '27AAPFU0939F1ZV', '2030-01-01', '2030-01-31',
     '[{"description": "Again", "qty": 1, "ratePaise": 100, "amountPaise": 100}]', 100, 9, 9, 0, 118);
   raise exception 'FAIL: a period was invoiced twice';
 exception when unique_violation then
@@ -2775,7 +2816,7 @@ select public.platform_set_invoice_status((select id from inv1), 'paid', 'NEFT-1
 select public.platform_set_billing_plan('11111111-1111-1111-1111-111111111111', '2026-01-01',
   '[{"upTo": null, "ratePaise": 60000}]', 500000, null, '29', '998213');
 select pg_temp.expect(
-  (select recipient_state = '27' and sac_code = '998213' from public.platform_invoices(null) where id = (select id from inv1)),
+  (select recipient_state = '27' and sac_code = '998213' and recipient_address = 'Synthetic address, Pune' and supplier_gstin = '27AAPFU0939F1ZV' from public.platform_invoices(null) where id = (select id from inv1)),
   'an issued invoice keeps the GST details it was issued with');
 select pg_temp.expect(
   (select status = 'paid' and payment_ref = 'NEFT-12345' and paid_at is not null from public.platform_invoices(null) where id = (select id from inv1)),
@@ -2788,7 +2829,7 @@ exception when raise_exception then
   raise notice 'ok - payment details are recorded once';
 end $$;
 select public.platform_set_invoice_status((select id from inv2), 'cancelled', null);
-select public.platform_issue_invoice('22222222-2222-2222-2222-222222222222', 'PS', null, '2030-01-01', '2030-01-31',
+select public.platform_issue_invoice('22222222-2222-2222-2222-222222222222', 'PS', '27AAPFU0939F1ZV', '2030-01-01', '2030-01-31',
   '[{"description": "Monthly fee", "qty": 1, "ratePaise": 90000, "amountPaise": 90000}]', 90000, 0, 0, 16200, 106200);
 select pg_temp.expect(
   (select count(*) from public.platform_invoices('22222222-2222-2222-2222-222222222222')) = 2,

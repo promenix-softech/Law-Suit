@@ -2,12 +2,13 @@
  * Issues the monthly GST invoice for one office (Promenix → client). Run by Promenix with the
  * service-role key; app users cannot write invoices.
  *
- *   SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… pnpm --filter @civil-suits/worker create-invoice <org_id> <YYYY-MM> [--dry-run]
+ *   SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… BILLING_SUPPLIER_GSTIN=… BILLING_SUPPLIER_ADDRESS=… pnpm --filter @civil-suits/worker create-invoice <org_id> <YYYY-MM> [--dry-run]
  *
  * Counts billable suit packs (one per case, first bundle in the month, IST), prices them with
- * the org's plan, adds GST and stores an immutable invoice with the next number in the FY.
+ * the org's plan, adds GST and stores an immutable invoice with the next number in the FY. Refuses
+ * when a GST detail is missing (supplier's GSTIN or address, SAC, office's address).
  */
-import { financialYear, formatINR, invoiceNumber, invoiceTotals, monthlyCharge, monthlyInvoiceLines, parseSlabs } from "@civil-suits/domain";
+import { financialYear, formatINR, invoiceGaps, invoiceNumber, invoiceTotals, monthlyCharge, monthlyInvoiceLines, parseSlabs } from "@civil-suits/domain";
 import { serviceClient } from "../src/supabase";
 
 const SUPPLIER_STATE = "27"; // Maharashtra
@@ -28,7 +29,7 @@ async function main() {
 
   const { data: plan, error: pe } = await sb
     .from("billing_plans")
-    .select("slabs, minimum_paise, recipient_state")
+    .select("slabs, minimum_paise, recipient_state, recipient_gstin, recipient_address, sac_code")
     .eq("org_id", orgId)
     .lte("effective_from", start)
     .order("effective_from", { ascending: false })
@@ -54,7 +55,17 @@ async function main() {
   const no = invoiceNumber(PREFIX, fy, (count ?? 0) + 1);
 
   console.log(`${no}: ${suitPacks} packs, taxable ${formatINR(totals.taxablePaise)}, GST ${formatINR(totals.total)}, total ${formatINR(totals.totalPaise)}`);
+  const supplierGstin = process.env.BILLING_SUPPLIER_GSTIN?.trim().toUpperCase() || null;
+  const gaps = invoiceGaps({
+    supplierGstin,
+    supplierState: SUPPLIER_STATE,
+    supplierAddress: process.env.BILLING_SUPPLIER_ADDRESS ?? null,
+    sacCode: plan.sac_code,
+    recipientAddress: plan.recipient_address,
+  });
+  if (gaps.length) console.log(`Missing before it can be issued: ${gaps.join(", ")}`);
   if (dryRun) return;
+  if (gaps.length) throw new Error("Not issued: the GST details are not complete.");
 
   const { error } = await sb.from("invoices").insert({
     org_id: orgId,
@@ -69,6 +80,11 @@ async function main() {
     igst_paise: totals.igst,
     total_paise: totals.totalPaise,
     issued_at: issuedAt,
+    recipient_gstin: plan.recipient_gstin,
+    recipient_state: plan.recipient_state,
+    recipient_address: plan.recipient_address,
+    sac_code: plan.sac_code,
+    supplier_gstin: supplierGstin,
   });
   if (error) throw new Error(`insert failed: ${error.message}`);
   console.log("Issued.");

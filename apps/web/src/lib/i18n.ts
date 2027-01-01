@@ -800,6 +800,18 @@ const MR: Record<string, string> = {
   "Could not change the invoice.": "Invoice बदलता आले नाही.",
   "Marked paid.": "भरले म्हणून नोंदवले.",
   "Invoice cancelled.": "Invoice रद्द झाले.",
+  // GST details an invoice needs
+  "An invoice cannot be issued yet. Missing:": "Invoice अजून काढता येणार नाही. हे बाकी आहे:",
+  "You can still work an invoice out to see its amounts.": "रक्कम पाहण्यासाठी हिशोब मात्र करता येतो.",
+  "This invoice cannot be issued yet: its GST details are not complete.": "हे invoice अजून काढता येणार नाही: GST ची माहिती अपूर्ण आहे.",
+  "Promenix's own GSTIN. Set BILLING_SUPPLIER_GSTIN in Vercel once the registration is complete.": "Promenix चा स्वतःचा GSTIN. नोंदणी झाल्यावर Vercel मध्ये BILLING_SUPPLIER_GSTIN भरा.",
+  "Promenix's GSTIN is set but not valid for Maharashtra. Correct BILLING_SUPPLIER_GSTIN in Vercel.": "Promenix चा GSTIN भरला आहे, पण तो महाराष्ट्रासाठी वैध नाही. Vercel मध्ये BILLING_SUPPLIER_GSTIN दुरुस्त करा.",
+  "Promenix's registered address. Set BILLING_SUPPLIER_ADDRESS in Vercel.": "Promenix चा नोंदणीकृत पत्ता. Vercel मध्ये BILLING_SUPPLIER_ADDRESS भरा.",
+  "The SAC code. Ask your CA for it and save it in Prices and GST above.": "SAC code. तो CA कडून घ्या आणि वर किंमती आणि GST मध्ये जतन करा.",
+  "The office's address. Save it in Prices and GST above.": "Office चा पत्ता. तो वर किंमती आणि GST मध्ये जतन करा.",
+  "An invoice cannot be issued without it.": "याशिवाय invoice काढता येत नाही.",
+  "Office's address (printed on the invoice)": "Office चा पत्ता (invoice वर छापला जातो)",
+  "Write the office's full address.": "Office चा पूर्ण पत्ता लिहा.",
 };
 
 export type T = (en: string) => string;

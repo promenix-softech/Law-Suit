@@ -7,7 +7,7 @@ import { getT } from "@/lib/lang";
 import { isPlatformAdmin, loadMonthlyUsage, loadOffice } from "@/lib/platform";
 import { createClient } from "@/lib/supabase/server";
 import { fmtDate } from "@/lib/ui";
-import { loadBillingPlans, loadInvoices } from "@/lib/platform-billing";
+import { gapsFor, loadBillingPlans, loadInvoices } from "@/lib/platform-billing";
 import { BillingPlanForm, IssueInvoiceForm } from "../invoice-controls";
 import { InvoiceTable } from "../invoice-table";
 import { InviteAdminControl, SchemeForm, SuspendControl } from "./office-controls";
@@ -125,7 +125,7 @@ export default async function PlatformOfficePage({ params, searchParams }: PageP
           <section className="glass-card fade-up p-5">
             <h2 className="text-lg font-semibold">{t("Invoices")}</h2>
             <div className="mt-4">
-              <IssueInvoiceForm orgId={office.id} lastMonth={lastMonth(office.usage.today)} today={office.usage.today} lang={lang} />
+              <IssueInvoiceForm orgId={office.id} lastMonth={lastMonth(office.usage.today)} today={office.usage.today} gaps={gapsFor(plan)} lang={lang} />
             </div>
             <div className="mt-6">
               <InvoiceTable rows={invoices} showOffice={false} t={t} lang={lang} />
