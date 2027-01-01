@@ -3,13 +3,15 @@
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { formatINR, type InvoiceGap } from "@civil-suits/domain";
+import { useT } from "@/components/lang-provider";
 import { translator, type Lang } from "@/lib/i18n";
 import type { PlatformResult } from "./actions";
 import { issueInvoice, previewInvoice, saveBillingPlan, setInvoiceStatus, type DraftResult } from "./billing-actions";
 
-function Msg({ r, t }: { r: PlatformResult | { ok: false; error: string } | null; t: (s: string) => string }) {
+function Msg({ r }: { r: PlatformResult | { ok: false; error: string } | null }) {
+  const { tm } = useT();
   if (!r) return null;
-  return <p className={`text-sm ${r.ok ? "text-emerald-600 dark:text-emerald-300" : "text-red-600 dark:text-red-400"}`}>{t(r.ok ? r.message : r.error)}</p>;
+  return <p className={`text-sm ${r.ok ? "text-emerald-600 dark:text-emerald-300" : "text-red-600 dark:text-red-400"}`}>{tm(r.ok ? r.message : r.error)}</p>;
 }
 
 const rupeesText = (paise: number) => (paise / 100).toFixed(2).replace(/\.00$/, "");
@@ -145,7 +147,7 @@ export function BillingPlanForm({ orgId, plan, today, lang }: { orgId: string; p
         <button type="submit" className="btn btn-primary px-4 py-2" disabled={pending}>
           {pending ? t("Saving…") : t("Save prices")}
         </button>
-        <Msg r={result} t={t} />
+        <Msg r={result} />
       </div>
     </form>
   );
@@ -311,7 +313,7 @@ export function IssueInvoiceForm({ orgId, lastMonth, today, gaps, lang }: { orgI
           </div>
         </div>
       )}
-      <Msg r={result} t={t} />
+      <Msg r={result} />
     </div>
   );
 }
@@ -356,7 +358,7 @@ export function InvoiceStatusControl({ id, status, lang }: { id: string; status:
       >
         {t("Cancel invoice")}
       </button>
-      {result && !result.ok && <Msg r={result} t={t} />}
+      {result && !result.ok && <Msg r={result} />}
     </div>
   );
 }

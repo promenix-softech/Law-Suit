@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { TopBar } from "@/components/top-bar";
+import { getT } from "@/lib/lang";
 import { loadOfficeConfig, OFFICE_CONFIG_ERROR } from "@/lib/office-profile";
 import { createClient } from "@/lib/supabase/server";
 import { SettingsForm, type SettingsFormValues } from "./settings-form";
@@ -26,6 +27,7 @@ export default async function SettingsPage() {
   if (!roleNames.includes("admin") || !profile) redirect("/dashboard");
   if (!config) throw new Error(OFFICE_CONFIG_ERROR);
 
+  const { t } = await getT();
   const p = config.profile;
   const initial: SettingsFormValues = {
     firmName: p?.firmName ?? one(profile.organizations as Rel<{ name: string }>)?.name ?? "",
@@ -56,11 +58,11 @@ export default async function SettingsPage() {
       <main className="mx-auto w-full max-w-4xl flex-1 space-y-5 px-4 pb-16 pt-8">
         <div className="fade-up">
           <Link href="/dashboard" className="muted text-sm hover:underline">
-            ← Dashboard
+            ← {t("Dashboard")}
           </Link>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight">Office settings</h1>
+          <h1 className="mt-2 text-3xl font-semibold tracking-tight">{t("Office settings")}</h1>
           <p className="muted mt-1 text-sm">
-            Seen and changed by office admins only; drafters and approvers get these values in the papers, field staff never see them. Every change is in the audit log.
+            {t("Seen and changed by office admins only; drafters and approvers get these values in the papers, field staff never see them. Every change is in the audit log.")}
           </p>
         </div>
         <SettingsForm initial={initial} />

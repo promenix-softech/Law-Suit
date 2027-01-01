@@ -2,8 +2,9 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { TopBar } from "@/components/top-bar";
+import { word } from "@/lib/i18n-screens";
+import { getT } from "@/lib/lang";
 import { createClient } from "@/lib/supabase/server";
-import { title } from "@/lib/ui";
 import { SplitReview, type ReviewPage } from "./split-review";
 
 export const metadata = { title: "Review split — Civil Suits" };
@@ -33,6 +34,7 @@ export default async function BatchReviewPage({ params }: PageProps<"/dashboard/
     supabase.storage.from("case-batches").createSignedUrl(batch.storage_path, 300),
   ]);
 
+  const { t } = await getT();
   const review: ReviewPage[] = (pages ?? []).map((p) => ({
     pageNo: p.page_no,
     cls: p.class,
@@ -49,18 +51,19 @@ export default async function BatchReviewPage({ params }: PageProps<"/dashboard/
       <main className="w-full flex-1 lg:px-6 space-y-5 px-4 pb-16 pt-8">
         <div className="fade-up">
           <Link href="/dashboard/batches" className="muted text-sm hover:underline">
-            ← Bulk upload
+            ← {t("Bulk upload")}
           </Link>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight">Review split</h1>
+          <h1 className="mt-2 text-3xl font-semibold tracking-tight">{t("Review split")}</h1>
           <p className="muted mt-1 text-sm">
-            {batch.page_count ?? "—"} pages · {title(batch.status)}. Move pages between groups
-            by changing the group number; give each group a new case number or attach it to an existing case.
+            {t("{n} pages · {status}. Move pages between groups by changing the group number; give each group a new case number or attach it to an existing case.")
+              .replace("{n}", String(batch.page_count ?? "—"))
+              .replace("{status}", word(t, "batch_status", batch.status))}
           </p>
         </div>
         {batch.status === "review" ? (
           <SplitReview batchId={batch.id} pages={review} cases={(cases ?? []).map((c) => ({ id: c.id, no: c.case_no_internal }))} pdfUrl={signed.data?.signedUrl ?? null} />
         ) : (
-          <p className="glass-card p-6 text-sm">This upload is {title(batch.status).toLowerCase()}; the split can no longer be changed.</p>
+          <p className="glass-card p-6 text-sm">{t("This upload is {status}; the split can no longer be changed.").replace("{status}", word(t, "batch_status", batch.status).toLowerCase())}</p>
         )}
       </main>
     </>

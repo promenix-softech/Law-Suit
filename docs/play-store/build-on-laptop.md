@@ -6,15 +6,34 @@ Android SDK. Stop at the first error and keep its text.
 
 Run everything in PowerShell. Replace each `[[...]]`.
 
+| What is built | Needs a key | Where it lands (inside the app's folder) |
+|---|---|---|
+| Debug APK, to try on a phone | No | `app\build\outputs\apk\debug\app-debug.apk` |
+| Release bundle (AAB), for Play | Yes, the owner's own | `app\build\outputs\bundle\release\app-release.aab` |
+
+Versions the projects name: Gradle 8.13 (comes by itself through `gradlew`), Android Gradle plugin
+8.13.2, Kotlin 2.0.21, JDK 17 or newer, Android SDK platform 36.
+
+**First round, no key needed:** steps 1 and 2, then `assembleDebug` in steps 5 and 6, then step 7a.
+Everything else waits for the owner's keys.
+
 ## 1. One-time setup
 
-1. Install Android Studio from https://developer.android.com/studio (version 2025.1.3 or newer). It brings a JDK.
-2. In Android Studio: More Actions > SDK Manager. Tick **Android 16 (API 36)**, and under SDK Tools
-   **Android SDK Build-Tools** 35.0.0 and **Platform-Tools**. Press Apply and accept the licences.
-3. Get the code, in a short path:
+First see what is there already. If all three answer `True`, go on to point 3.
 
 ```powershell
-git clone https://github.com/promenix-softech/Law-Suit.git C:\dev\law-suit
+Test-Path "C:\Program Files\Android\Android Studio\jbr\bin\java.exe"
+Test-Path "$env:LOCALAPPDATA\Android\Sdk\platforms\android-36"
+Test-Path "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+```
+
+1. Only if the first says `False`: install Android Studio from https://developer.android.com/studio (version 2025.1.3 or newer). It brings a JDK.
+2. Only if one of the others says `False`: in Android Studio: More Actions > SDK Manager. Tick **Android 16 (API 36)**, and under SDK Tools
+   **Android SDK Build-Tools** 35.0.0 and **Platform-Tools**. Press Apply and accept the licences.
+3. Get the code, in a short path. Build from the branch in which all the work is joined (`w-join`), or from the production branch once that is merged:
+
+```powershell
+git clone --branch w-join https://github.com/promenix-softech/Law-Suit.git C:\dev\law-suit
 ```
 
 ## 2. In every new PowerShell window
@@ -96,7 +115,23 @@ For a production database instead of the demo one, add
 `"-PfieldSupabaseUrl=[[project URL]]" "-PfieldSupabaseKey=[[publishable key]]"`. Use only the
 publishable key, never a secret or service key: whatever goes in here is readable in the app.
 
-## 7. Check before uploading
+## 7a. Check the debug builds (no key)
+
+Turn on USB debugging on a phone, connect it, and run in each app's folder:
+
+```powershell
+& "$env:ANDROID_HOME\platform-tools\adb.exe" devices
+& "$env:ANDROID_HOME\platform-tools\adb.exe" install -r app\build\outputs\apk\debug\app-debug.apk
+```
+
+- Website app: it opens the live website's login page. An address bar on top is expected until the
+  website link file is in place (`README.md`).
+- Field app: sign in as a demo field user, open a task, take a photo, turn the phone, go back, sign
+  out. It talks to the demo database, so use the demo accounts only.
+
+A debug APK is for trying out only; Play does not take it.
+
+## 7b. Check before uploading (needs the keys)
 
 Signature (run in the app's folder; expect `jar verified` and your own name, not `Android Debug`):
 
@@ -107,7 +142,7 @@ Signature (run in the app's folder; expect `jar verified` and your own name, not
 16 KB pages (field app): build the release APK with the key set, then look for `Verification successful` at the end.
 
 ```powershell
-.\gradlew.bat assembleRelease
+.\gradlew.bat assembleRelease   # without a key this falls back to the debug key: never upload that
 & "$env:ANDROID_HOME\build-tools\35.0.0\zipalign.exe" -v -c -P 16 4 app\build\outputs\apk\release\app-release.apk
 ```
 

@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useT } from "@/components/lang-provider";
 import { confirmSplit, type ActionResult } from "../actions";
 
 export type ReviewPage = {
@@ -38,6 +39,7 @@ export function SplitReview({
   cases: { id: string; no: string }[];
   pdfUrl: string | null;
 }) {
+  const { t: tr, tm } = useT();
   const router = useRouter();
   const [pending, start] = useTransition();
   const [result, setResult] = useState<ActionResult | null>(null);
@@ -85,10 +87,10 @@ export function SplitReview({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="font-semibold">
-                  Group {g} · {ps.length} page{ps.length > 1 ? "s" : ""}
+                  {tr(ps.length > 1 ? "Group {g} · {n} pages" : "Group {g} · {n} page").replace("{g}", String(g)).replace("{n}", String(ps.length))}
                 </p>
                 <p className="muted text-sm">
-                  {ps.find((p) => p.last4) ? `Account …${ps.find((p) => p.last4)!.last4}` : "No account number read"}
+                  {ps.find((p) => p.last4) ? `${tr("Account")} …${ps.find((p) => p.last4)!.last4}` : tr("No account number read")}
                   {borrower ? ` · ${borrower}` : ""}
                 </p>
               </div>
@@ -100,8 +102,8 @@ export function SplitReview({
                     setTargets({ ...targets, [g]: e.target.value === "new" ? { mode: "new", caseNo: suggested(g, ps) } : { mode: "existing", caseId: "" } })
                   }
                 >
-                  <option value="new">New case</option>
-                  <option value="existing">Existing case</option>
+                  <option value="new">{tr("New case")}</option>
+                  <option value="existing">{tr("Existing case")}</option>
                 </select>
                 {t.mode === "new" ? (
                   <input
@@ -116,7 +118,7 @@ export function SplitReview({
                     value={t.caseId}
                     onChange={(e) => setTargets({ ...targets, [g]: { mode: "existing", caseId: e.target.value } })}
                   >
-                    <option value="">Choose case…</option>
+                    <option value="">{tr("Choose case…")}</option>
                     {cases.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.no}
@@ -129,10 +131,10 @@ export function SplitReview({
             <table className="mt-3 w-full text-sm">
               <thead>
                 <tr className="muted text-left text-xs">
-                  <th className="py-1">Page</th>
-                  <th className="py-1">Looks like</th>
-                  <th className="py-1">Account</th>
-                  <th className="py-1">Group</th>
+                  <th className="py-1">{tr("Page")}</th>
+                  <th className="py-1">{tr("Looks like")}</th>
+                  <th className="py-1">{tr("Account")}</th>
+                  <th className="py-1">{tr("Group")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -148,15 +150,15 @@ export function SplitReview({
                       )}
                     </td>
                     <td className="py-1.5">
-                      {CLASS_LABEL[p.cls] ?? p.cls}
+                      {tr(CLASS_LABEL[p.cls] ?? p.cls)}
                       {p.flags.includes("injection") ? (
-                        <span className="pill pill-red ml-2" title="This page contains text addressed to an AI system. Check the scan; nothing from it is applied automatically.">
-                          ⚠ instructions in page
+                        <span className="pill pill-red ml-2" title={tr("This page contains text addressed to an AI system. Check the scan; nothing from it is applied automatically.")}>
+                          ⚠ {tr("instructions in page")}
                         </span>
                       ) : (
-                        p.confidence != null && p.confidence < 0.6 && <span className="pill pill-amber ml-2">check</span>
+                        p.confidence != null && p.confidence < 0.6 && <span className="pill pill-amber ml-2">{tr("check")}</span>
                       )}
-                      {p.flags.includes("hidden_text") && <span className="pill pill-amber ml-2">hidden text</span>}
+                      {p.flags.includes("hidden_text") && <span className="pill pill-amber ml-2">{tr("hidden text")}</span>}
                     </td>
                     <td className="py-1.5">{p.last4 ? `…${p.last4}` : "—"}</td>
                     <td className="py-1.5">
@@ -177,13 +179,13 @@ export function SplitReview({
       })}
       <div className="flex flex-wrap items-center gap-3">
         <button className="btn btn-primary" disabled={pending} onClick={submit}>
-          {pending ? "Confirming…" : `✦ Confirm split into ${groups.length} case${groups.length > 1 ? "s" : ""}`}
+          {pending ? tr("Confirming…") : `✦ ${tr(groups.length > 1 ? "Confirm split into {n} cases" : "Confirm split into {n} case").replace("{n}", String(groups.length))}`}
         </button>
         {result &&
           (result.ok ? (
-            <p className="text-sm text-emerald-700 dark:text-emerald-300">✓ {result.message}</p>
+            <p className="text-sm text-emerald-700 dark:text-emerald-300">✓ {tm(result.message)}</p>
           ) : (
-            <p className="text-sm text-red-600 dark:text-red-400">{result.error}</p>
+            <p className="text-sm text-red-600 dark:text-red-400">{tm(result.error)}</p>
           ))}
       </div>
     </div>

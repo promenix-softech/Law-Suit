@@ -1,15 +1,18 @@
+import { toDevanagariDigits } from "@civil-suits/domain";
+
 /**
  * Format-neutral document model. Templates produce this; renderers (DOCX now, PDF/A in the
  * worker later) turn it into files. Keeping legal text here, not in renderers, means one
  * versioned source per document.
  */
+export type ListStyle = "decimal" | "alpha" | "mr";
 export type Block =
   | { kind: "heading"; text: string }
   | { kind: "center"; lines: string[]; bold?: boolean }
   | { kind: "para"; text: string; legalReview?: boolean }
   | { kind: "fields"; rows: [label: string, value: string][] }
-  /** Numbered list; "alpha" prints a), b), … as in the plaint's lists of executed documents. */
-  | { kind: "list"; items: string[]; style?: "decimal" | "alpha" }
+  /** Numbered list; "alpha" prints a), b), … as in the plaint's lists of executed documents; "mr" अ), ब), क) …. */
+  | { kind: "list"; items: string[]; style?: ListStyle }
   | { kind: "signature"; lines: string[] }
   /** Tightly spaced lines, e.g. the party blocks of a caption ("...PLAINTIFF" is align right). */
   | { kind: "lines"; lines: string[]; align?: "left" | "center" | "right"; bold?: boolean; indent?: boolean }
@@ -33,6 +36,8 @@ export interface DocModel {
   /** Addressee block (letters); empty for pleadings. */
   to: string[];
   blocks: Block[];
+  /** Language of the page footer; default English. */
+  language?: "en" | "mr";
   /** Page format profile; default "efiling" (civil/commercial courts). "letter" = not filed in court. */
   layout?: "efiling" | "drt" | "letter";
   /** Printed at the top right of every page (office style: "AFFIDAVIT", "DECREE"). */
@@ -46,6 +51,14 @@ export interface DocModel {
 const ALPHA = "abcdefghijklmnopqrstuvwxyz";
 /** a, b, … z, aa, ab … — sub-items of a paragraph. */
 export const alphaMark = (i: number): string => (i < 26 ? ALPHA[i]! : alphaMark(Math.floor(i / 26) - 1) + ALPHA[i % 26]!);
+
+/** Sub-items of a Marathi paragraph, in the order Marathi drafts use. */
+const MARATHI_MARKS = ["अ", "ब", "क", "ड", "इ", "फ", "ग", "ह"];
+export function listMark(style: ListStyle | undefined, i: number): string {
+  if (style === "alpha") return `${alphaMark(i)})`;
+  if (style === "mr") return `${MARATHI_MARKS[i] ?? toDevanagariDigits(String(i + 1))})`;
+  return `${i + 1}.`;
+}
 
 export const LEGAL_REVIEW = "[[LEGAL_REVIEW]]";
 
@@ -61,7 +74,7 @@ export function toPlainText(doc: DocModel): string {
     else if (b.kind === "center") out.push(...b.lines);
     else if (b.kind === "para") out.push(b.legalReview ? `${LEGAL_REVIEW} ${b.text}` : b.text);
     else if (b.kind === "fields") out.push(...b.rows.map(([k, v]) => `${k}: ${v}`));
-    else if (b.kind === "list") out.push(...b.items.map((t, i) => (b.style === "alpha" ? `${alphaMark(i)}) ${t}` : `${i + 1}. ${t}`)));
+    else if (b.kind === "list") out.push(...b.items.map((t, i) => `${listMark(b.style, i)} ${t}`));
     else if (b.kind === "lines") out.push(...b.lines.map((l) => (b.align === "right" ? `>> ${l}` : b.indent ? `   ${l}` : l)));
     else if (b.kind === "sign2") {
       for (let i = 0; i < Math.max(b.left.length, b.right.length); i++) {

@@ -1,5 +1,6 @@
 import { formatINR, type Meter } from "@civil-suits/domain";
 import type { T } from "@/lib/i18n";
+import { getLang } from "@/lib/lang";
 import type { MonthUsage, Office } from "@/lib/platform";
 import { fmtDate } from "@/lib/ui";
 
@@ -62,13 +63,14 @@ export function SchemePills({ office, t }: { office: Office; t: T }) {
 }
 
 /** Usage against the scheme: this month, this scheme year, validity, people, AI readings today. */
-export function SchemeMeters({ office, t }: { office: Office; t: T }) {
+export async function SchemeMeters({ office, t }: { office: Office; t: T }) {
+  const lang = await getLang();
   const { status, terms, usage } = office;
-  const monthName = new Date(`${usage.today}T00:00:00Z`).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
+  const monthName = new Date(`${usage.today}T00:00:00Z`).toLocaleDateString(lang === "mr" ? "mr-IN-u-nu-latn" : "en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
   return (
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       <MeterCard label={t("New cases this month")} hint={monthName} m={status.month} t={t} />
-      <MeterCard label={t("New cases this scheme year")} hint={`${fmtDate(usage.yearStart)} – ${fmtDate(office.yearEnd)}`} m={status.year} t={t} />
+      <MeterCard label={t("New cases this scheme year")} hint={`${fmtDate(usage.yearStart, lang)} – ${fmtDate(office.yearEnd, lang)}`} m={status.year} t={t} />
       <div className="rounded-2xl border border-current/10 p-4">
         <p className="label">{t("Validity")}</p>
         <p className="mt-1 text-2xl font-semibold tracking-tight">
@@ -76,7 +78,7 @@ export function SchemeMeters({ office, t }: { office: Office; t: T }) {
         </p>
         {terms && (
           <p className="muted mt-1 text-xs">
-            {fmtDate(terms.validFrom)} – {terms.validUntil ? fmtDate(terms.validUntil) : t("no end date")}
+            {fmtDate(terms.validFrom, lang)} – {terms.validUntil ? fmtDate(terms.validUntil, lang) : t("no end date")}
           </p>
         )}
         {terms && (
@@ -91,7 +93,7 @@ export function SchemeMeters({ office, t }: { office: Office; t: T }) {
         <p className="label">{t("All cases")}</p>
         <p className="mt-1 text-2xl font-semibold tracking-tight">{office.casesTotal.toLocaleString("en-IN")}</p>
         <p className="muted mt-1 text-xs">
-          {t("Last case opened")}: {office.lastCaseAt ? fmtDate(office.lastCaseAt) : "—"}
+          {t("Last case opened")}: {office.lastCaseAt ? fmtDate(office.lastCaseAt, lang) : "—"}
         </p>
       </div>
     </div>
@@ -99,9 +101,10 @@ export function SchemeMeters({ office, t }: { office: Office; t: T }) {
 }
 
 /** Twelve months of usage: bars for new cases, and the figures in a table. */
-export function UsageMonths({ months, t }: { months: MonthUsage[]; t: T }) {
+export async function UsageMonths({ months, t }: { months: MonthUsage[]; t: T }) {
+  const lang = await getLang();
   const peak = Math.max(1, ...months.map((m) => m.cases));
-  const label = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", { month: "short", year: "2-digit", timeZone: "UTC" });
+  const label = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString(lang === "mr" ? "mr-IN-u-nu-latn" : "en-IN", { month: "short", year: "2-digit", timeZone: "UTC" });
   const total = months.reduce(
     (a, m) => ({ cases: a.cases + m.cases, suitPacks: a.suitPacks + m.suitPacks, aiPages: a.aiPages + m.aiPages, aiCostPaise: a.aiCostPaise + m.aiCostPaise }),
     { cases: 0, suitPacks: 0, aiPages: 0, aiCostPaise: 0 },

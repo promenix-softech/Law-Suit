@@ -355,9 +355,9 @@ See `docs/open-questions.md`.
 - [x] Several guarantors: one field, separated by `;`, one party each with their own address. Correcting a misread guarantor renames that party instead of adding another defendant
 - [x] Review warnings (never a block): dates out of order or in the future, outstanding with a digit too many or too few, guarantor = borrower, guarantors run together
 - [x] Branch: by IFSC; by name only within the same bank, when exactly one fits; an unknown branch says so, with a link to Masters
-- [x] GST invoices: `20270101010000_invoice_gst_required` finishes the open step of 17 Nov (old function dropped, `platform_invoices` returns the kept details) and refuses an invoice without the supplier's GSTIN, the SAC or the office's address. The page lists what is missing. Checked on a fresh database and on a copy of the hosted state
+- [x] GST invoices: `20270101183000_invoice_gst_required` finishes the open step of 17 Nov (old function dropped, `platform_invoices` returns the kept details) and refuses an invoice without the supplier's GSTIN, the SAC or the office's address. The page lists what is missing. Checked on a fresh database and on a copy of the hosted state
 - [x] Android: target API 36, version files, signing key read from outside the repo, Play drafts in `docs/play-store/`
-- [ ] Hosted demo database: apply `20270101010000` BEFORE deploying this web version (the new "Save prices" passes the address; the old web version keeps working with the new functions)
+- [ ] Hosted demo database: apply `20270101183000` BEFORE deploying this web version (the new "Save prices" passes the address; the old web version keeps working with the new functions)
 - [ ] Owner, once registered: `BILLING_SUPPLIER_GSTIN` and `BILLING_SUPPLIER_ADDRESS` in Vercel; the SAC from the CA
 - [ ] Android: neither app has been built with these changes (no SDK in the cloud); steps in `docs/play-store/build-on-laptop.md`
 - [ ] The new review screen has not been clicked through in a browser (the e2e job needs Docker)

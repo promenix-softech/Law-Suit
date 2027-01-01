@@ -3,6 +3,7 @@
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { SCHEME_PRESETS, type SchemeTerms } from "@civil-suits/domain";
+import { useT } from "@/components/lang-provider";
 import { translator, type Lang } from "@/lib/i18n";
 import { inviteOfficeAdmin, saveScheme, setSuspended, type PlatformResult } from "../actions";
 
@@ -38,15 +39,16 @@ export function InviteAdminControl({ orgId, lang }: { orgId: string; lang: Lang 
         <button type="submit" className="btn btn-primary px-4 py-2" disabled={pending}>
           ✉ {pending ? t("Sending…") : t("Invite admin")}
         </button>
-        <Result r={result} t={t} />
+        <Result r={result} />
       </div>
     </form>
   );
 }
 
-function Result({ r, t }: { r: PlatformResult | null; t: (s: string) => string }) {
+function Result({ r }: { r: PlatformResult | null }) {
+  const { tm } = useT();
   if (!r) return null;
-  return <p className={`text-sm ${r.ok ? "text-emerald-600 dark:text-emerald-300" : "text-red-600 dark:text-red-400"}`}>{t(r.ok ? r.message : r.error)}</p>;
+  return <p className={`text-sm ${r.ok ? "text-emerald-600 dark:text-emerald-300" : "text-red-600 dark:text-red-400"}`}>{tm(r.ok ? r.message : r.error)}</p>;
 }
 
 /** The office's scheme: start from a ready-made one, then change any number. */
@@ -174,7 +176,7 @@ export function SchemeForm({ orgId, terms, note, today, lang }: { orgId: string;
         <button type="button" className="btn btn-primary px-5 py-2" disabled={pending || f.schemeName.trim().length < 2 || !f.validFrom} onClick={save}>
           {pending ? t("Saving…") : t("Save scheme")}
         </button>
-        <Result r={result} t={t} />
+        <Result r={result} />
       </div>
     </div>
   );
@@ -209,7 +211,7 @@ export function SuspendControl({ orgId, suspendedAt, reason, isPlatform, lang }:
           <button type="button" className="btn btn-primary px-4 py-2" disabled={pending} onClick={() => go(false)}>
             ▶ {pending ? t("Saving…") : t("Resume this office")}
           </button>
-          <Result r={result} t={t} />
+          <Result r={result} />
         </div>
       </div>
     );
@@ -232,7 +234,7 @@ export function SuspendControl({ orgId, suspendedAt, reason, isPlatform, lang }:
         >
           ⏸ {pending ? t("Saving…") : t("Pause this office")}
         </button>
-        <Result r={result} t={t} />
+        <Result r={result} />
       </div>
     </div>
   );

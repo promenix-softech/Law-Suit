@@ -56,7 +56,7 @@ export default async function NewCasePage() {
               const bank = one(b.banks as Rel<{ name: string; short_code: string }>);
               return {
                 id: b.id,
-                label: `${bank?.short_code ?? bank?.name ?? "Bank"} — ${b.branch_name}${b.ifsc ? ` (${b.ifsc})` : ""}`,
+                label: `${bank?.short_code ?? bank?.name ?? t("Bank")} — ${b.branch_name}${b.ifsc ? ` (${b.ifsc})` : ""}`,
                 ifsc: b.ifsc,
                 name: b.branch_name,
                 bank: bank?.name ?? null,
