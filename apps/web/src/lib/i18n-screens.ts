@@ -304,4 +304,5 @@ export const MR_SCREENS: Record<string, string> = {
   "Uttar Pradesh": "उत्तर प्रदेश",
   Uttarakhand: "उत्तराखंड",
   "West Bengal": "पश्चिम बंगाल",
+  "Order XXXVII summary suit (from ₹3 lakh the advocate confirms the route on each case)": "आदेश 37 खाली संक्षिप्त दावा (₹3 लाखांपासून प्रत्येक प्रकरणात मार्ग वकील ठरवतात)",
 };

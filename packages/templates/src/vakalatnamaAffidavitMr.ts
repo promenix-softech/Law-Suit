@@ -1,6 +1,7 @@
 import type { AffidavitInput } from "./affidavit";
+import { isCommercialSuit } from "./caption";
 import { BLANK } from "./format";
-import { captionMr, designationMr, digitsMr, joinVa, placeMr, reviewLineMr } from "./marathi";
+import { captionMr, designationMr, digitsMr, joinVa, placeMr, reviewLineMr, rsMr } from "./marathi";
 import type { Block, DocModel } from "./model";
 import type { VakalatnamaInput } from "./vakalatnama";
 
@@ -41,7 +42,13 @@ export function buildVakalatnamaMr(input: VakalatnamaInput): DocModel {
       left: ["साक्षीदार", "", `स्वीकारले व दाखल केले दि. __/__/${input.year}`, "", "वकिलांची सही"],
       right: ["", "वादीतर्फे (प्राधिकृत अधिकारी)"],
     },
-    { kind: "spacer", lines: 0, note: "वकील कल्याण निधीचा स्टॅम्प व न्यायालय शुल्क स्टॅम्प समासात लावावा" },
+    {
+      kind: "spacer",
+      lines: 0,
+      note: input.stamps
+        ? `वकील कल्याण निधीचा स्टॅम्प (${rsMr(input.stamps.welfarePaise)}) व न्यायालय शुल्क स्टॅम्प (${rsMr(input.stamps.courtFeePaise)}) समासात लावावा`
+        : "वकील कल्याण निधीचा स्टॅम्प व न्यायालय शुल्क स्टॅम्प समासात लावावा",
+    },
   ];
   return {
     templateId: "vakalatnama.mr",
@@ -62,7 +69,7 @@ export function buildVakalatnamaMr(input: VakalatnamaInput): DocModel {
  * statutory is translated or paraphrased.
  */
 export function buildAffidavitMr(input: AffidavitInput): DocModel {
-  const commercial = input.suitType === "commercial";
+  const commercial = isCommercialSuit(input);
   const { bank, officer } = input;
   const who = `मी, ${officer ? officer.name.toUpperCase() : BLANK}, वय: ${officer?.age ?? "____"} वर्षे, व्यवसाय: नोकरी, वादी बँक ${bank.name}, ${bank.branch} यांचे ${designationMr(officer?.designation, "अधिकृत स्वाक्षरीकर्ता")}`;
 

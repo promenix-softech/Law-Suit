@@ -33,7 +33,7 @@ Prayer: (a) decree for the total with further interest at the contract rate(s) w
 
 ## Annexures / list of documents (office order, `standardDocuments()`)
 Officer's ID proof; authority letter / POA of the officer; per facility the loan application and every executed document (DPN, agreements, guarantee, consent letter, mortgage/hypothecation papers — `loans.executed_docs`); demand notice + proof of dispatch; 12A report (commercial); Bankers' Books certificate; account statement. Marks A, B, C …; page numbers filled after pagination.
-The office still certifies print-outs under **s.2A of the Bankers' Books Evidence Act, 1891** (Oct 2026 filings). The repo's earlier note of a "BBE Act 2026" is unconfirmed — `[[LEGAL_REVIEW]]` until the owner confirms which Act applies to filings from now on.
+Print-outs are certified under the **Bankers' Books Evidence Act, 2026** (in force 1 Oct 2026; it repealed the 1891 Act) in its Second Schedule form, or the First Schedule form for paper ledgers: `buildBbeCertificate()`, word for word from the Gazette, never reworded. Certificates issued before that date keep their effect (s.16(2)(d)). See `docs/legal-sources.md`.
 
 ## Vakalatnama (Maharashtra)
 Office format: "Exhibit No." top right, short caption, "I / We, the undersigned <bank>, <branch>, through its authorised officer … appoint and authorise <FIRM>, <ADV. …> to act, appear and plead", firm block (name, tagline, advocate code, sanad no., office address, contact, e-mail from `organizations.office_profile`), witness, "Accepted and filed on". Advocates' Welfare Fund stamp (statute: ₹20 — confirm with Bar Council) + court-fee stamp (₹10 subordinate courts) are affixed by hand.

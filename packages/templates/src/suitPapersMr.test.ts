@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { particularsOfClaim, rupees } from "@civil-suits/domain";
+import { particularsOfClaim, rupees, vakalatnamaStamps } from "@civil-suits/domain";
 import { O37_INSCRIPTION } from "./caption";
 import { renderDocx } from "./docx";
 import { courtLineMr, placeMr } from "./marathi";
@@ -15,7 +15,7 @@ const plaint = (over: Partial<PlaintInput> = {}) => toPlainText(buildPlaintMr({ 
 const numbered = (d: DocModel) => d.blocks.flatMap((b) => (b.kind === "para" && /^[0-9०-९]+\. /.test(b.text) ? [b] : []));
 const papers: [string, DocModel][] = [
   ["plaint.summary_o37.mr.txt", buildPlaintMr(plaintFixture)],
-  ["vakalatnama.mr.txt", buildVakalatnamaMr({ ...captionFixture, office: officeFixture })],
+  ["vakalatnama.mr.txt", buildVakalatnamaMr({ ...captionFixture, office: officeFixture, stamps: vakalatnamaStamps("MH") })],
   ["affidavit.mr.txt", buildAffidavitMr(captionFixture)],
 ];
 
@@ -47,6 +47,8 @@ describe("buildPlaintMr", () => {
       { suitType: "commercial", mediation: { reportDate: "2026-10-10", outcome: "failed" } },
       { suitType: "commercial", urgentInterimRelief: true },
       { suitType: "commercial" },
+      { commercial: true, mediation: { reportDate: "2026-10-10", outcome: "failed" } },
+      { commercial: true },
       { facilities: [plaintFixture.facilities[0]!], defendants: [plaintFixture.defendants[0]!] },
     ];
     for (const v of variants) {
@@ -79,8 +81,22 @@ describe("buildPlaintMr", () => {
     }
   });
 
-  it("never names the repealed Bankers' Books Evidence Act, 1891", () => {
-    expect(plaint()).not.toMatch(/Bankers|1891|१८९१/);
+  it("names the bank-records Act in force on the filing date, flagged for the advocate", () => {
+    expect(plaint()).toContain("Bankers' Books Evidence Act, २०२६");
+    expect(plaint()).not.toMatch(/1891|१८९१/);
+  });
+
+  it("keeps Section 12A and the statement of truth in a commercial summary suit, as in English", () => {
+    const input = { ...plaintFixture, commercial: true, mediation: { reportDate: "2026-10-10", outcome: "failed" as const } };
+    const d = buildPlaintMr(input);
+    const t = toPlainText(d);
+    expect(d.templateId).toBe("plaint.commercial_summary.mr");
+    expect(t).toContain("वाणिज्यिक संक्षिप्त दावा");
+    expect(t).toContain("कलम १२-अ अन्वये दावापूर्व मध्यस्थीसाठी अर्ज केला होता");
+    expect(t).toContain(O37_INSCRIPTION);
+    expect(t).toContain("सत्यतेच्या निवेदनाने (Statement of Truth)");
+    expect(t).not.toContain("सत्यापन करीत आहे की");
+    expect(buildAffidavitMr({ ...captionFixture, commercial: true }).templateId).toBe("statement_of_truth.mr");
   });
 
   it("says so when penal interest is not decided or a document list is missing", () => {
@@ -112,6 +128,11 @@ describe("buildPlaintMr", () => {
 });
 
 describe("vakalatnama, affidavit and caption in Marathi", () => {
+  it("prints the stamp amounts where the State's are verified", () => {
+    const d = buildVakalatnamaMr({ ...captionFixture, office: officeFixture, stamps: { welfarePaise: 2000, courtFeePaise: 1000 } });
+    expect(d.blocks.at(-1)).toMatchObject({ note: expect.stringContaining("रु. २०/-") });
+  });
+
   it("leaves blanks for an office that has no profile", () => {
     expect(toPlainText(buildVakalatnamaMr(captionFixture))).toContain("कार्यालय: __________");
   });

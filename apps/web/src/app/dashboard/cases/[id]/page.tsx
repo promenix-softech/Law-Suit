@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import {
   CASE_STATUSES,
+  commercialCheck,
   courtFeeFor,
   daysBetween,
   formatINR,
@@ -10,6 +11,7 @@ import {
   limitationWatch,
   recoveryForum,
   stateName,
+  suitRoute,
   type Disposal,
   type HearingPurpose,
 } from "@civil-suits/domain";
@@ -40,6 +42,8 @@ import { BundleForm, ExportCase, MakePdf } from "./job-controls";
 import { AssignTask } from "../../tasks/task-controls";
 import { formatDocumentLines, readExecutedDocs } from "@/lib/particulars";
 import { SuitParticulars } from "./particulars-form";
+import { loadOfficeConfig } from "@/lib/office-profile";
+import { SuitRoutePanel } from "./route-controls";
 
 /** The person's note on a hand-made version (uploaded Word file or edited here); null for generated ones. */
 const changeNote = (summary: string | null) => summary?.match(/^(?:Corrected by hand|Edited in Civil Suits[^:]*): (.+)$/)?.[1] ?? null;
@@ -73,7 +77,7 @@ function courtFee(paise: number | null, state: string | null | undefined, t: T):
   if (!isStateCode(state)) return t("Assign a court first");
   const r = courtFeeFor(state, paise);
   if (r.feePaise != null) return formatINR(r.feePaise);
-  return r.act ? t("Pending verification") : t("Not configured for {state}").replace("{state}", stateName(state));
+  return r.act ? "—" : t("Not supported for {state}").replace("{state}", stateName(state));
 }
 
 const STEPS = [
@@ -196,7 +200,7 @@ export default async function CasePage({ params }: PageProps<"/dashboard/cases/[
   const { data: c } = await supabase
     .from("cases")
     .select(
-      "id, org_id, case_no_internal, status, created_at, archived_at, archive_reason, archived_by, cnr_no, filing_no, disposed_on, disposal, disposal_note, filings(efiling_no, court_fee_paise, txn_id, filed_at, created_at), suit_type, claim_amount_paise, is_commercial, needs_12a, urgent_interim_relief, assigned_drafter, assigned_approver, courts(name, state), bank_branches(branch_name, ifsc, banks(name)), signatory_name, signatory_designation, signatory_age, penal_interest_paise, expenses_paise, parties(id, name, role, address, aadhaar_last4, position, through_capacity, through_name, name_mr, address_mr, through_name_mr), loans(id, facility_type, account_last4, sanction_date, sanction_amount_paise, roi_bps, npa_date, outstanding_paise, interest_upto_date, application_date, purpose, executed_docs, tenure_months, created_at), notices(id, dispatch_mode, tracking_no, sent_at), mediations(id, authority, applied_at, outcome, report_date, report_path)",
+      "id, org_id, case_no_internal, status, created_at, archived_at, archive_reason, archived_by, cnr_no, filing_no, disposed_on, disposal, disposal_note, filings(efiling_no, court_fee_paise, txn_id, filed_at, created_at), suit_type, claim_amount_paise, is_commercial, needs_12a, urgent_interim_relief, suit_route, suit_route_reason, suit_route_by, suit_route_at, assigned_drafter, assigned_approver, courts(name, state), bank_branches(branch_name, ifsc, banks(name)), signatory_name, signatory_designation, signatory_age, penal_interest_paise, expenses_paise, parties(id, name, role, address, aadhaar_last4, position, through_capacity, through_name, name_mr, address_mr, through_name_mr), loans(id, facility_type, account_last4, sanction_date, sanction_amount_paise, roi_bps, npa_date, outstanding_paise, interest_upto_date, application_date, purpose, executed_docs, tenure_months, created_at), notices(id, dispatch_mode, tracking_no, sent_at), mediations(id, authority, applied_at, outcome, report_date, report_path)",
     )
     .eq("id", id)
     .maybeSingle();
@@ -325,6 +329,13 @@ export default async function CasePage({ params }: PageProps<"/dashboard/cases/[
   const check = claim == null ? null : { needs12A: c.needs_12a, isCommercial: c.is_commercial };
   const forum = claim == null ? null : recoveryForum({ claimPaise: claim, lenderIsBank: true });
   const isDrt = forum?.forum === "drt";
+  // From ₹3 lakh the advocate records the route of the suit; an old case on the former default is asked too.
+  const office = await loadOfficeConfig(supabase);
+  const routeCheck =
+    claim == null || isDrt ? null : commercialCheck({ specifiedValuePaise: claim, lenderIsBank: true, urgentInterimRelief: c.urgent_interim_relief });
+  const routePending =
+    !!routeCheck && suitRoute(routeCheck, office?.settings.forum ?? "summary_suit", c.suit_type, c.suit_route).decisionPending;
+  const showRoute = !!routeCheck?.isCommercial && (routePending || c.suit_route != null || full);
   const [statusLabel, statusTone] = caseStatus(c.status, t);
   const parties = [...(c.parties ?? [])].sort((a, b) => a.position - b.position);
   // The same papers the single buttons below offer, for "Generate all papers".
@@ -332,6 +343,8 @@ export default async function CasePage({ params }: PageProps<"/dashboard/cases/[
     ? [
         { kind: "demand_notice", label: "Demand notice" },
         { kind: "original_application", label: "DRT Original Application" },
+        { kind: "bbe_certificate", label: "Bankers' Books certificate" },
+        ...(c.urgent_interim_relief ? [{ kind: "interim_application" as const, label: "Interim application" }] : []),
       ]
     : [
         { kind: "demand_notice", label: "Demand notice" },
@@ -566,9 +579,11 @@ export default async function CasePage({ params }: PageProps<"/dashboard/cases/[
               ) : (
                 <>
                   <Field label={t("Court fee")}>{courtFee(claim, one(c.courts as Rel<{ state: string }>)?.state, t)}</Field>
-                  <Field label={t("Sec 12A")}>{check?.needs12A ? t("Required") : t("Not required")}</Field>
+                  <Field label={t("Sec 12A")}>{routePending ? t("Advocate to decide") : check?.needs12A ? t("Required") : t("Not required")}</Field>
                   <Field label={t("Suit type")}>
-                    {t(check?.isCommercial ? "Commercial" : c.suit_type === "summary_o37" ? "Summary (O.37)" : "Ordinary")}
+                    {check?.isCommercial
+                      ? t(c.suit_type === "summary_o37" ? "Commercial summary (O.37)" : "Commercial")
+                      : t(c.suit_type === "summary_o37" ? "Summary (O.37)" : "Ordinary")}
                   </Field>
                 </>
               )}
@@ -723,6 +738,29 @@ export default async function CasePage({ params }: PageProps<"/dashboard/cases/[
               </div>
             )}
           </Section>
+
+          {showRoute && (
+            <Section
+              id="route"
+              title={lang === "mr" ? "दावा कोणत्या मार्गाने?" : "Route of the suit"}
+              summary={routePending ? (lang === "mr" ? "वकिलाचा निर्णय बाकी" : "Advocate to decide") : undefined}
+              open={routePending || full}
+              delay={250}
+            >
+              <SuitRoutePanel
+                lang={lang}
+                v={{
+                  caseId: c.id,
+                  current: c.suit_route,
+                  reason: c.suit_route_reason,
+                  decidedBy: [...drafters, ...approvers].find((p) => p.id === c.suit_route_by)?.name ?? null,
+                  decidedOn: c.suit_route_at ? fmtDate(c.suit_route_at) : null,
+                  canDecide: !archived && (isAdmin || (roleNames.includes("approver") && c.assigned_approver === auth.user.id)),
+                  locked: archived || CASE_STATUSES.indexOf(c.status) >= CASE_STATUSES.indexOf("in_approval"),
+                }}
+              />
+            </Section>
+          )}
 
           {c.needs_12a ? (
             <Section

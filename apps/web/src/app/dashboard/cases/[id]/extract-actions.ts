@@ -83,7 +83,7 @@ export async function applyVerifiedFields(caseId: string): Promise<ActionResult>
 
   const { data: c } = await supabase
     .from("cases")
-    .select("id, org_id, suit_type, urgent_interim_relief, loans(id), parties(id, role, position, name)")
+    .select("id, org_id, suit_type, suit_route, urgent_interim_relief, loans(id), parties(id, role, position, name)")
     .eq("id", caseId)
     .single();
   if (!c) return { ok: false, error: "Case not found." };
@@ -179,7 +179,7 @@ export async function applyVerifiedFields(caseId: string): Promise<ActionResult>
     const check = commercialCheck({ specifiedValuePaise: claim, lenderIsBank: true, urgentInterimRelief: c.urgent_interim_relief });
     const config = await loadOfficeConfig(supabase);
     if (!config) return { ok: false, error: OFFICE_CONFIG_ERROR };
-    const route = suitRoute(check, config.settings.forum, c.suit_type);
+    const route = suitRoute(check, config.settings.forum, c.suit_type, c.suit_route);
     const { error } = await supabase
       .from("cases")
       .update({

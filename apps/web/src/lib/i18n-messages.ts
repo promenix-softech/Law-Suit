@@ -303,6 +303,12 @@ export const MR_MESSAGES: Record<string, string> = {
 
   // super admin
   "Another invoice was being numbered at the same moment. Try again.": "त्याच वेळी दुसऱ्या invoice ला क्रमांक दिला जात होता. पुन्हा प्रयत्न करा.",
+  "The advocate must first choose the route of this suit (Route of the suit, on the case page): it decides the court, Section 12A mediation and the wording of the plaint.": "आधी वकिलांनी या दाव्याचा मार्ग निवडावा (प्रकरणाच्या पानावर “दावा कोणत्या मार्गाने?”). न्यायालय, कलम 12A मध्यस्थी आणि वादपत्राचा मजकूर त्यावर ठरतो.",
+  "Choose a route. Without mediation, write the reason in at least 10 characters.": "मार्ग निवडा. मध्यस्थीशिवायच्या मार्गासाठी किमान 10 अक्षरांत कारण लिहा.",
+  "Only the approver of this case or the admin decides the route.": "हा मार्ग फक्त या प्रकरणाचे मंजूरकर्ता किंवा admin ठरवतात.",
+  "The plaint is in approval or later. Return it to drafting first.": "वादपत्र मंजुरीत किंवा त्यापुढे आहे. आधी ते मसुद्यासाठी परत घ्या.",
+  "Could not record the route. Check that the claim is from ₹3 lakh to under ₹20 lakh.": "मार्ग नोंदवता आला नाही. दावा ₹3 लाख ते ₹20 लाखांच्या आत आहे का ते तपासा.",
+  "Route recorded. Check the court of this case, and regenerate papers made before this.": "मार्ग नोंदवला. या प्रकरणाचं न्यायालय तपासा आणि आधी तयार केलेले कागद पुन्हा तयार करा.",
 };
 
 const ROLE_MR: Record<string, string> = { admin: "प्रशासक", drafter: "मसुदा लेखक", approver: "मंजूरकर्ता", field: "फील्ड कर्मचारी" };

@@ -192,4 +192,7 @@ export const MR_CASE: Record<string, string> = {
     "संच system आपोआप बनवते. दाखल करण्यापूर्वी DSC / eSign ने सही करा आणि eCourts वर कोर्ट फी भरा.",
   // new case from a file
   "{field} checked": "{field} तपासले",
+  "Not supported for {state}": "{state} साठी उपलब्ध नाही",
+  "Advocate to decide": "वकिलाचा निर्णय बाकी",
+  "Commercial summary (O.37)": "वाणिज्यिक संक्षिप्त (आदेश 37)",
 };

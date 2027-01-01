@@ -1,10 +1,13 @@
 import { caption, type CaptionInput } from "./caption";
+import { formatRs, type VakalatnamaStamps } from "@civil-suits/domain";
 import { BLANK, joinAnd, type OfficeProfile } from "./format";
 import type { DocModel } from "./model";
 
 export interface VakalatnamaInput extends CaptionInput {
   /** The advocates' office; blanks are printed for anything not configured. */
   office?: OfficeProfile | null;
+  /** From vakalatnamaStamps(); amounts are left out where the State's are not verified. */
+  stamps?: VakalatnamaStamps | null;
 }
 
 /**
@@ -20,7 +23,7 @@ export function buildVakalatnama(input: VakalatnamaInput): DocModel {
     templateId: "vakalatnama.en",
     version: 2,
     effectiveFrom: "2026-10-26",
-    legalBasis: "CPC Order III Rule 4; Maharashtra Advocates' Welfare Fund Act s.18(1); Court-fees Act Sch. II",
+    legalBasis: "CPC Order III Rule 4; Maharashtra Advocates Welfare Fund Act 1981 ss.18(1), 19; Maharashtra Court-fees Act Sch. II Art. 12",
     title: "",
     meta: [],
     to: [],
@@ -52,7 +55,13 @@ export function buildVakalatnama(input: VakalatnamaInput): DocModel {
       },
       { kind: "lines", lines: ["*To appear, act and plead for me/us as my/our Advocate/s in the above matter.", "*In witness whereof I/we have signed below this vakalatnama."] },
       { kind: "sign2", left: ["Witness", "", `Accepted and filed on __/__/${input.year}`, "", "Signature of Advocate/s"], right: ["", "For the Plaintiff (Authorised Officer)"] },
-      { kind: "spacer", lines: 0, note: "Affix the Advocates' Welfare Fund stamp and court-fee stamp in the margin" },
+      {
+        kind: "spacer",
+        lines: 0,
+        note: input.stamps
+          ? `Affix the Advocates' Welfare Fund stamp (${formatRs(input.stamps.welfarePaise)}) and court-fee stamp (${formatRs(input.stamps.courtFeePaise)}) in the margin`
+          : "Affix the Advocates' Welfare Fund stamp and court-fee stamp in the margin",
+      },
     ],
   };
 }

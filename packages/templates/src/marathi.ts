@@ -1,5 +1,5 @@
 import { formatRs, toDevanagariDigits, type Paise } from "@civil-suits/domain";
-import { bankConstitution, O37_INSCRIPTION, type CaptionInput, type Defendant, type PartyRole, type SuitType } from "./caption";
+import { bankConstitution, isCommercialSuit, O37_INSCRIPTION, type CaptionInput, type Defendant, type PartyRole, type SuitType } from "./caption";
 import { BLANK } from "./format";
 import type { Block } from "./model";
 
@@ -118,6 +118,8 @@ export function digitsMr(b: Block): Block {
       return { ...b, rows: b.rows.map(([k, v]): [string, string] => [digit(k), digit(v)]) };
     case "sign2":
       return { ...b, left: b.left.map(digit), right: b.right.map(digit) };
+    case "spacer":
+      return b.note ? { ...b, note: digit(b.note) } : b;
     default:
       return b;
   }
@@ -142,9 +144,9 @@ export const reviewLineMr = (paper: string): Block => ({
 });
 
 /** Registry name of the suit; same choice as suitTitle() in caption.ts. */
-export function suitTitleMr(suitType: SuitType, courtName: string): string {
+export function suitTitleMr(suitType: SuitType, courtName: string, commercial = suitType === "commercial"): string {
   const junior = /junior/i.test(courtName);
-  if (suitType === "commercial") return "वाणिज्यिक दावा";
+  if (commercial) return suitType === "summary_o37" ? "वाणिज्यिक संक्षिप्त दावा" : "वाणिज्यिक दावा";
   if (suitType === "summary_o37") return junior ? "संक्षिप्त दावा" : "विशेष संक्षिप्त दावा";
   return junior ? "नियमित दिवाणी दावा" : "विशेष दिवाणी दावा";
 }
@@ -176,7 +178,7 @@ export function captionMr(input: CaptionInput, opts: { full?: boolean } = {}): B
       align: "center",
       bold: true,
       lines: [
-        `${suitTitleMr(input.suitType, input.court.name)} क्र. ${BLANK}/${input.year}`,
+        `${suitTitleMr(input.suitType, input.court.name, isCommercialSuit(input))} क्र. ${BLANK}/${input.year}`,
         ...(input.suitType === "summary_o37" ? ["(दिवाणी प्रक्रिया संहिता, 1908 च्या आदेश 37 अन्वये)", O37_INSCRIPTION] : []),
       ],
     },

@@ -369,3 +369,21 @@ See `docs/open-questions.md`.
 - [ ] Android: neither app has been built with these changes (no SDK in the cloud); steps in `docs/play-store/build-on-laptop.md`
 - [ ] The new review screen has not been clicked through in a browser (the e2e job needs Docker)
 - [ ] A bank file of more than 10 pages is refused by the reader: split it first
+
+## Done (legal templates and court fee, 2 Jan 2027, branch w-legal)
+- [x] Bank certificate in the Bankers' Books Evidence Act, 2026 forms (Second Schedule for computer records, First for ledgers); plaint, list of documents and DRT application cite the Act by filing date
+- [x] Maharashtra court fee from ₹1 up, with the ₹3 lakh maximum; other states say "not supported"; vakalatnama stamp amounts
+- [x] Route of the suit: from ₹3 lakh the approver records commercial / commercial summary / civil summary with a reason; until then commercial with 12A, and the plaint waits
+- [x] DRT Original Application in Form I (items 1 to 11 with 3A), DRT interim application (s.19(13)), commercial interim application (O.38 r.5, O.39 r.1(b)), statement of truth in the prescribed words
+- [x] `docs/legal-sources.md`: source of every rule and how it was read
+- Migration `20270102000000_suit_route.sql` must be applied BEFORE this code is deployed: the case page reads its columns
+- Pending: advocate's review of every draft; DRT vakalatnama and index; DRT Regulations 2024 layout per bench
+
+## Joined (2 Jan 2027, branch w-join): worker, legal, Marathi, intake and the dependency fixes
+Release order. Each step waits for the owner's yes; the SQL goes in BEFORE the code, in this order:
+1. `20270101010000_worker_leases`, `20270101183000_invoice_gst_required`, `20270102000000_suit_route`, `20270102010000_marathi_plaint_case_status`, `20270102020000_drt_approval`
+2. Merge to the production branch (Vercel deploys it)
+3. The worker on its server: `docs/runbooks/worker-server.md`
+- [x] Fixed while joining: approving a DRT Original Application now moves the case, as a plaint does; the worker's messages have Marathi, with a coverage test
+- [ ] DRT: no filing bundle, vakalatnama or index, so an approved DRT case cannot reach "ready for e-filing" yet
+- [ ] Browser tests (`apps/web/e2e`) not run: they need GitHub CI, whose workflows are switched off

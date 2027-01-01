@@ -20,10 +20,10 @@ Defaults in code are shown; nothing below is hard-coded beyond the default until
 | # | Question | Default now | Status |
 |---|---|---|---|
 | 14 | Plaint shows full loan account numbers; the system keeps them encrypted and prints XXXXXX+last 4. Fill the full number only in the final (approved) PDF on the worker? | Masked in drafts | Open |
-| 15 | Bankers' Books certificate: the office certifies under s.2A of the 1891 Act. Is that still right for new filings (repo had a note about a "BBE Act 2026")? Does the bank add the s.2A(b)/(c) computer-system particulars? | 1891 Act, s.2A(b)/(c) flagged | Open |
+| 15 | Bankers' Books certificate: confirm the 2026 Act's Second Schedule form for computer records, the 1891-Act certificates already issued, and suits pending on 1 Oct 2026 (s.16) | 2026 Act form, word for word; advocate's note on top | Advocate to confirm |
 | 16 | The original O37 plaint prayed for sale of the hypothecated/mortgaged property — outside Order XXXVII. Drop it (default), or file such cases as ordinary/Order XXXIV suits? | Not generated | Open |
 | 17 | The original O37 plaint lacked the O37 R2(1)(a),(b) averments. OK to always include them? | Included | Open |
-| 18 | Vakalatnama: stamps affixed by hand in the margin (no boxes printed) — correct? Welfare stamp amount? | No boxes; note printed | Open |
+| 18 | Vakalatnama: stamps affixed by hand in the margin (no boxes printed) — correct? | No boxes; note prints welfare stamp Rs. 20 and court-fee stamp Rs. 10 (Maharashtra, below the High Court) | Advocate to confirm |
 | 19 | Expenses (head C): fixed office amount or per case? | Per case, entered by the drafter | Open |
 | 24 | The office's own PAN and fee account number sit in `office_profile` as plain text (admins see them on Office settings; drafters/approvers get them in the fee letter; field staff never). They are the firm's business details, not borrower PII. OK, or encrypt them like `*_enc`? | Plain text, admin-managed | Open |
 
@@ -32,7 +32,7 @@ Defaults in code are shown; nothing below is hard-coded beyond the default until
 |---|---|---|---|
 | 21 | Notice and plaint gave different interest rates | The demand notice's rate is the correct one. Plaint, notice and decree all print the one rate recorded per facility (`loans.roi_bps`); record the notice's (current) rate there | Skill `bank-suit-house-style` |
 | 22 | Penal interest "NIL" vs statement | Penal interest is settled later and must be fillable later: blank = not decided (draft says "To be determined" + flag), 0 = NIL. Court-fee letter, e-filing sheet, draft decree and submitting the plaint wait until it is entered | `particularsOfClaim().penalPending`, `cases.penal_interest_paise` nullable |
-| 12 | Forum for bank claims ≥ ₹3 lakh | Admin-only office setting. Default chosen: Order XXXVII summary suit in the civil court (the office's practice); admin can switch to commercial suit + 12A | `organizations.settings.forum`, `suitRoute()`, Office settings page |
+| 12 | Forum for bank claims ≥ ₹3 lakh | Admin-only office setting. Default chosen: Order XXXVII summary suit (the office's practice). Since 2 Jan 2027 that setting picks only the procedure: from ₹3 lakh the case's approver records the route, and until then the case counts as commercial with 12A. See `docs/legal-sources.md` | `organizations.settings.forum`, `suitRoute()`, Office settings page |
 | 13 | Margins | Admin-only office setting. Default chosen: the office's own filed margins (left 1.5", top/bottom 1.26"); admin can switch to the e-Filing Rules profile | `settings.margins`, `renderDocx({ courtMargins })` |
 | 20 | Office details | Demo office details chosen by Promenix (invented: `docs/samples/demo-office-profile.json`); the real office enters its own on the admin-only Office settings page | `update_office_settings()` |
 | 23 | List of documents vs system index | List of documents is mandatory in the bundle; the system's index page is optional (off by default) | Worker `include_index`, bundle form checkbox |

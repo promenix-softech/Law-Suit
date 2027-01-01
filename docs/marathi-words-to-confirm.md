@@ -12,6 +12,7 @@ now. To change one: the papers are in `packages/templates/src/*Mr.ts` and `marat
 | Vakalatnama | वकीलपत्र | वकालतनामा |
 | Special Summary Suit | विशेष संक्षिप्त दावा | स्पेशल समरी दावा |
 | Commercial Suit | वाणिज्यिक दावा | व्यापारी दावा |
+| Commercial Summary Suit | वाणिज्यिक संक्षिप्त दावा | कमर्शियल समरी दावा |
 | Court heading | मा. दिवाणी न्यायाधीश (वरिष्ठ स्तर), पुणे यांचे न्यायालयात | मे. दिवाणी न्यायाधीश, व. स्तर … |
 | Order XXXVII | आदेश 37 | ऑर्डर 37 |
 | Statement of truth | सत्यतेचे निवेदन | सत्यकथन |
@@ -25,8 +26,7 @@ now. To change one: the papers are in `packages/templates/src/*Mr.ts` and `marat
 | Non-starter (Sec 12A) | सुरूच होऊ शकली नाही (Non-Starter) | निष्फळ |
 | NIL | निरंक | काही नाही |
 
-Left for the advocate to write in, flagged `[[LEGAL_REVIEW]]` in the papers: the Act and section for the
-bank-records certificate, the plaintiff bank's incorporating Act, the prescribed declarations of the
+Left for the advocate to write in, flagged `[[LEGAL_REVIEW]]` in the papers: the plaintiff bank's incorporating Act, the prescribed declarations of the
 statement of truth, and the grounds for skipping Sec 12A mediation.
 
 ## For the office (screens)

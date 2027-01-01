@@ -1,4 +1,6 @@
 import { rupeesInWordsMr, type Paise } from "@civil-suits/domain";
+import { bankersBooksAct } from "./bankersBooks";
+import { isCommercialSuit } from "./caption";
 import { BLANK, formatDateDot, pctBps } from "./format";
 import { captionMr, capacityMr, designationMr, digitsMr, facilityName, joinVa, nameMr, placeMr, reviewLineMr, rsMr } from "./marathi";
 import type { Block, DocModel } from "./model";
@@ -27,7 +29,7 @@ const FEE_ACT_MR: Record<string, string> = {
 export function buildPlaintMr(input: PlaintInput): DocModel {
   if (!input.facilities.length) throw new Error("At least one loan facility is required");
   const { facilities: fs, claim, officer, bank } = input;
-  const commercial = input.suitType === "commercial";
+  const commercial = isCommercialSuit(input);
   const summary = input.suitType === "summary_o37";
   const many = fs.length > 1;
   const multi = input.defendants.length > 1;
@@ -96,7 +98,7 @@ export function buildPlaintMr(input: PlaintInput): DocModel {
       `प्रतिवादी यांनी कर्ज अर्ज व प्रस्तावावर सही करून त्यातील अटी व शर्ती स्वीकारल्या आणि त्या पाळण्याचे कबूल केले. सदर कागदपत्रांद्वारे प्रतिवादी यांनी कर्जाची रक्कम मागणी होताच वर नमूद दराच्या व्याजासह परत करण्याची हमी दिली असून, ${many ? "सदर कर्ज सुविधांना" : "सदर कर्ज सुविधेला"} त्या कागदपत्रांतील अटी व शर्ती लागू आहेत.`,
     ),
     p(
-      `वरील व्यवहारानुसार ${no1} यांनी वादी बँकेत कर्ज खाते क्र. ${accounts(fs)} उघडले असून, व्यवहार होतील तशा त्यात नोंदी केल्या जातात. हिशोब ठेवणे वादीवर कायद्याने बंधनकारक आहे आणि वादीने ते आपल्या व्यवसायाच्या नेहमीच्या क्रमात ठेवले आहेत. सदर ${many ? "खात्यांचा" : "खात्याचा"} खरा व प्रमाणित उतारा, बँकेच्या नोंदवह्यांच्या पुराव्यासंबंधी लागू असलेल्या कायद्यानुसार दिलेल्या प्रमाणपत्रासह, सोबत दाखल केला आहे. (कायद्याचे नाव व कलम वकिलांनी नमूद करावे.)`,
+      `वरील व्यवहारानुसार ${no1} यांनी वादी बँकेत कर्ज खाते क्र. ${accounts(fs)} उघडले असून, व्यवहार होतील तशा त्यात नोंदी केल्या जातात. हिशोब ठेवणे वादीवर कायद्याने बंधनकारक आहे आणि वादीने ते आपल्या व्यवसायाच्या नेहमीच्या क्रमात ठेवले आहेत. सदर ${many ? "खात्यांचा" : "खात्याचा"} खरा व प्रमाणित उतारा, बँकेच्या नोंदवह्यांच्या पुराव्यासंबंधीच्या कायद्यातील (${bankersBooksAct(input.filingDate)}) तरतुदींनुसार दिलेल्या प्रमाणपत्रासह, सोबत दाखल केला आहे.`,
       true,
     ),
     p(
@@ -202,18 +204,28 @@ export function buildPlaintMr(input: PlaintInput): DocModel {
     },
     { kind: "lines", lines: [`स्थळ: ${place}`, `दिनांक: __/__/${input.year}`] },
     { kind: "sign2", left: ["", "वादीचे वकील"], right: ["", "वादी"] },
-    { kind: "lines", align: "center", bold: true, lines: [commercial ? "सत्यतेचे निवेदन (STATEMENT OF TRUTH)" : "सत्यापन"] },
-    commercial
-      ? { kind: "para", legalReview: true, text: "वाणिज्यिक दाव्यांसाठी विहित नमुन्यातील सत्यतेचे निवेदन वादीच्या प्राधिकृत अधिकाऱ्यांनी करावे." }
-      : {
+  );
+
+  if (commercial) {
+    // As in English: the statement of truth is a paper of its own in the bundle, not repeated here.
+    blocks.push({
+      kind: "para",
+      legalReview: true,
+      text: "वाणिज्यिक वादांना लागू असलेल्या दिवाणी प्रक्रिया संहिता, 1908 (Code of Civil Procedure, 1908) च्या आदेश 6, नियम 15-अ अन्वये, वादीच्या प्राधिकृत अधिकाऱ्यांनी सोबत दाखल केलेल्या सत्यतेच्या निवेदनाने (Statement of Truth) या वादपत्राचे सत्यापन केले आहे.",
+    });
+  } else {
+    blocks.push(
+      { kind: "lines", align: "center", bold: true, lines: ["सत्यापन"] },
+      {
           kind: "para",
           text: `मी, ${who}, ${post}, ${bank.name}, ${bank.branch}, वय: ${officer?.age ?? "____"} वर्षे, व्यवसाय: नोकरी, याद्वारे सत्यापन करीत आहे की, वरील परिच्छेद 1 ते ${n - 1} मधील मजकूर बँकेच्या नोंदींप्रमाणे आणि माझ्या माहितीप्रमाणे व समजुतीप्रमाणे खरा व बरोबर आहे आणि विनंती कायदेशीर सल्ल्यानुसार केली आहे. म्हणून दिनांक ____ माहे ______________, ${input.year} रोजी ${place} येथे ही सही करीत आहे.`,
         },
-    { kind: "sign2", left: [], right: ["", "वादी"] },
-  );
+      { kind: "sign2", left: [], right: ["", "वादी"] },
+    );
+  }
 
   return {
-    templateId: `plaint.${input.suitType}.mr`,
+    templateId: `plaint.${summary && commercial ? "commercial_summary" : input.suitType}.mr`,
     language: "mr",
     version: 1,
     effectiveFrom: "2027-01-02",

@@ -90,6 +90,7 @@ export function supabaseDb(sb: SupabaseClient): Db {
           court,
           year: new Date().getUTCFullYear(),
           suitType: suitTypeOf(c as { suit_type: SuitType | null; is_commercial: boolean }),
+          commercial: !!c.is_commercial,
           bank: { name: one(branch?.banks ?? null)?.name ?? "the Bank", branch: branch?.branch_name ?? "" },
           defendants: parties.map((p) => ({
             name: p.name,
