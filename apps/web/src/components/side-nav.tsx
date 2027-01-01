@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useT } from "./lang-provider";
 
 export type NavItem = { href: string; label: string; icon: string; badge?: number; group: string };
 
@@ -10,6 +11,7 @@ export type NavItem = { href: string; label: string; icon: string; badge?: numbe
  * phones. Items are already filtered by role on the server; RLS still decides what each page shows.
  */
 export function SideNav({ items }: { items: NavItem[] }) {
+  const { t } = useT();
   const path = usePathname();
   const active = (href: string) => (href === "/dashboard" ? path === href : path === href || path.startsWith(`${href}/`));
   const groups = [...new Set(items.map((i) => i.group))];
@@ -46,7 +48,7 @@ export function SideNav({ items }: { items: NavItem[] }) {
         ))}
       </aside>
 
-      <nav className="flex gap-2 overflow-x-auto px-4 pt-3 lg:hidden" aria-label="Sections">
+      <nav className="flex gap-2 overflow-x-auto px-4 pt-3 lg:hidden" aria-label={t("Sections")}>
         {items.map((i) => (
           <Link key={i.href} href={i.href} className={`btn shrink-0 px-3 py-1.5 text-xs ${active(i.href) ? "btn-primary" : ""}`}>
             {i.icon} {i.label}

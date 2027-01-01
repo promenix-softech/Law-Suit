@@ -157,3 +157,23 @@ export function gstinValid(gstin: string): boolean {
   }
   return B36[(36 - (sum % 36)) % 36] === gstin[14];
 }
+
+/** What a tax invoice still lacks (CGST Rules 2017 r.46). Nothing is issued while this is not empty. */
+export type InvoiceGap = "supplier_gstin" | "supplier_gstin_invalid" | "supplier_address" | "sac" | "recipient_address";
+
+export function invoiceGaps(i: {
+  supplierGstin: string | null;
+  supplierState: string;
+  supplierAddress: string | null;
+  sacCode: string | null;
+  recipientAddress: string | null;
+}): InvoiceGap[] {
+  const gaps: InvoiceGap[] = [];
+  const gstin = i.supplierGstin?.trim();
+  if (!gstin) gaps.push("supplier_gstin");
+  else if (!gstinValid(gstin) || gstin.slice(0, 2) !== i.supplierState) gaps.push("supplier_gstin_invalid");
+  if (!i.supplierAddress?.trim()) gaps.push("supplier_address");
+  if (!/^\d{4,8}$/.test(i.sacCode ?? "")) gaps.push("sac");
+  if ((i.recipientAddress?.trim().length ?? 0) < 5) gaps.push("recipient_address");
+  return gaps;
+}

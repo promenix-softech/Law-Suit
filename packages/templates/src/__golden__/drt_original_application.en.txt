@@ -1,67 +1,158 @@
-BEFORE THE DEBTS RECOVERY TRIBUNAL
+FORM I
+(See Rule 4)
+APPLICATION UNDER SECTION 19 OF THE RECOVERY OF DEBTS AND BANKRUPTCY ACT, 1993
+
+For use in Tribunal's office — Date of filing: __________
+Date of receipt by post: __________
+Registration No.: __________
+Signature, Registrar: __________
+
+IN THE DEBTS RECOVERY TRIBUNAL
 AT PUNE
 
 ORIGINAL APPLICATION NO. ________ OF 2026
-(Under Section 19 of the Recovery of Debts and Bankruptcy Act, 1993)
+
+Between
 
 Bank of Maharashtra, Demo Branch, Pune, through its authorised officer
 
 … APPLICANT
 
-VERSUS
+AND
 
 1. Prakash Demo Shinde (Borrower), Synthetic address, Pune
 2. Kavita Test Pawar (Guarantor)
 
 … DEFENDANTS
 
-PART I — PARTICULARS OF THE APPLICANT AND THE DEFENDANTS
+[[LEGAL_REVIEW]] Advocate to check the whole draft against Form I and the bench's own practice. If this bench has notified the DRT Regulations, 2024, its index (Form 1, Parts A to C), check list (Form 2) and page layout apply. Delete this note from the final copy.
 
-[[LEGAL_REVIEW]] Part heading and numbering to be matched with the prescribed form.
+DETAILS OF APPLICATION
 
-[[LEGAL_REVIEW]] 1. Description and constitution of the Applicant bank, its address for service, and authority of the officer signing this application.
+1. Particulars of the applicant:
 
-2. Name, description and address for service of each Defendant are as stated in the cause title above.
+(i) Name of the applicant: Bank of Maharashtra, A Banking Corporation constituted under the Banking Companies (Acquisition and Transfer of Undertakings) Act, 1970 (Act V of 1970)
+(ii) Address of registered office: __________
+(iii) Address for service of all notices: Demo Branch, Pune, Plot 0, Demo Road, Pune 411000
 
-PART II — JURISDICTION, LIMITATION AND FACTS
+2. Particulars of the defendants:
 
-[[LEGAL_REVIEW]] Part heading and numbering to be matched with the prescribed form.
+No. | (i) Name of the defendant | (ii) Office address | (iii) Address for service of all notices
+1 | Prakash Demo Shinde (Borrower) | __________ | Synthetic address, Pune
+2 | Kavita Test Pawar (Guarantor) | __________ | __________
 
-[[LEGAL_REVIEW]] 3. The Applicant is a bank within the meaning of Section 2(d) of the Act and the debt due is ₹25,40,000.00 (Rupees Twenty-Five Lakh Forty Thousand Only), which is not less than the pecuniary limit notified under Section 1(4). Territorial jurisdiction of this Tribunal at Pune.
+3. Jurisdiction of the Tribunal:
 
-[[LEGAL_REVIEW]] 4. The application is within the period of limitation.
+The applicant declares that the subject matter of the recovery of debt due falls within the jurisdiction of the Tribunal.
 
-5. At the request of the Defendants, the Applicant sanctioned a Term Loan of ₹22,00,000.00 on 14-03-2022, carrying interest at 10.50% per annum, in loan account no. XXXXXX4021. The Defendants executed the loan and security documents, copies of which are annexed.
+The debt due is ₹25,40,000.00 (Rupees Twenty-Five Lakh Forty Thousand Only), which is not less than twenty lakh rupees, the limit specified under Section 1(4) of the Act by S.O. 4312(E) dated 6 September 2018. The account in which the debt is outstanding is maintained at the Applicant's Demo Branch, Pune (Section 19(1)(a)).
 
-6. The Defendants failed to repay as agreed and the account was classified as a Non-Performing Asset on 31-08-2024. A demand notice dated 01-07-2026 was issued; the Defendants have not paid.
+[[LEGAL_REVIEW]] Confirm that Demo Branch, Pune is within the local limits of this Tribunal.
 
-7. As per the Applicant's books of account, ₹25,40,000.00 (Rupees Twenty-Five Lakh Forty Thousand Only) is due from the Defendants jointly and severally as on 30-09-2026, as shown in the statement of account annexed and certified under the Bankers' Books Evidence Act.
+3A. Details of debt and assets:
 
-[[LEGAL_REVIEW]] 8. Details of securities, their valuation, and any action taken under the SARFAESI Act, 2002.
+Item | Particulars | Amount in rupees
+(i) | Total amount of debt claimed as on 30-09-2026 | ₹25,40,000.00
+(ii) | Amount of debt, as on 30-09-2026, secured by security interest over properties or assets of the defendant. Description of property or asset with its location securing the debt: __________ | __________
+(iii) | Estimated value of properties or assets over which security interest is created. Description with location: __________ | __________
+(iv) | If estimated value is not adequate to cover the total debt claimed with future interest: other properties or assets known to the applicant. Description with location: __________ | __________
+(v) | Amount of unsecured debt or portion of debt not covered by estimated value of secured properties and other properties | __________
 
-[[LEGAL_REVIEW]] 9. Statement that no other proceeding for the same debt is pending before any court or tribunal, or particulars of such proceeding.
+[[LEGAL_REVIEW]] Section 19(3A) requires items (ii) to (v). Take the securities and their values from the bank's valuation report; write NIL where there is none.
 
-PART III — RELIEFS, FEE AND VERIFICATION
+4. Limitation:
 
-[[LEGAL_REVIEW]] Part heading and numbering to be matched with the prescribed form.
+The applicant further declares that the application is within the limitation prescribed in Section 24 of the Recovery of Debts and Bankruptcy Act, 1993.
 
-10. The Applicant therefore prays that this Tribunal may be pleased to:
+[[LEGAL_REVIEW]] Give the dates that show it: account classified as NPA on 31-08-2024; last payment, and every written acknowledgment or renewal of the debt.
 
-1. issue a certificate of recovery against the Defendants, jointly and severally, for ₹25,40,000.00 (Rupees Twenty-Five Lakh Forty Thousand Only) with interest from 30-09-2026 till realisation;
-2. award the costs of this application;
-3. grant such other relief as this Tribunal deems fit.
+5. Facts of the case:
 
-[[LEGAL_REVIEW]] Rate of pendente lite and future interest claimed, and any interim relief (Section 19(12)/(13)) sought.
+The facts of the case are given below:
 
-[[LEGAL_REVIEW]] 11. Application fee of ₹28,000.00 (Rupees Twenty-Eight Thousand Only) is paid under Rule 7 of the DRT (Procedure) Rules, 1993.
+5.1 The Applicant is a bank within the meaning of Section 2(d) of the Act. NEHA DEMO DESHMUKH, Chief Manager, is authorised to sign and file this application.
 
-12. List of documents relied upon is annexed.
+5.2 At the request of the Defendants, the Applicant sanctioned a Term Loan of ₹22,00,000.00 on 14-03-2022, carrying interest at 10.50% per annum, in loan account no. XXXXXX4021. The Defendants executed the following loan and security documents:
 
-[[LEGAL_REVIEW]] Verification by the authorised officer of the Applicant, in the prescribed form.
+a) Term Loan Agreement dated 16-03-2022;
+b) Deed of Guarantee dated 16-03-2022;
+
+5.3 The Defendants failed to repay as agreed and the account was classified as a Non-Performing Asset on 31-08-2024. A demand notice dated 01-07-2026 was issued; the dues have not been paid.
+
+5.4 As per the Applicant's books of account, ₹25,40,000.00 (Rupees Twenty-Five Lakh Forty Thousand Only) is due, jointly and severally, as on 30-09-2026 in loan account no. XXXXXX4021. A copy of the statement of account, certified under the Bankers' Books Evidence Act, 2026, is annexed.
+
+[[LEGAL_REVIEW]] State any action taken under the SARFAESI Act, 2002 and any amount recovered by it, or that none was taken.
+
+6. Relief(s) sought:
+
+In view of the facts mentioned in para 5 above, the applicant prays for the following relief(s), under Section 19 of the Act and on the ground that the debt is due and unpaid:
+
+a) a certificate of recovery be issued against the Defendants, jointly and severally, for ₹25,40,000.00 (Rupees Twenty-Five Lakh Forty Thousand Only);
+b) pendente lite and future interest be awarded from 30-09-2026 till realisation at the contractual rate of 10.50% per annum, or as this Tribunal finds just;
+c) the debt be recovered by sale of the secured properties and of the other properties described in item 3A and disclosed hereafter;
+d) the costs of this application be awarded;
+e) such other relief be granted as this Tribunal deems fit.
+
+[[LEGAL_REVIEW]] Confirm the interest rate claimed (and that penal interest is not capitalised), and drop prayer (c) if the debt is unsecured and no property is described.
+
+7. Interim order, if prayed for:
+
+[[LEGAL_REVIEW]] (i) Nature of the interim order prayed for, with reasons: for example security or attachment under Section 19(13), or a receiver under Section 19(18), naming each property and its estimated value. Section 19(12) no longer exists. No separate application is needed if the order is prayed for here (Rule 8(2)). Write NIL if none.
+
+(ii) The applicant seeks an order directing the Defendants to disclose to the Tribunal particulars of other properties or assets owned by the Defendants, on the ground that the estimated value of the securities and other assets stated in item 3A is not sufficient to recover the debt (Section 19(3A)(c)).
+
+[[LEGAL_REVIEW]] Keep (ii) only if the values in item 3A fall short of the debt.
+
+(iii) Affidavits of the witnesses, if any, on whose evidence the applicant proposes to rely are annexed.
+
+8. Matter not pending with any other court, etc.:
+
+The applicant further declares that the matter regarding which the application has been made is not pending before any court of law or any other authority or any other Bench of the Tribunal.
+
+[[LEGAL_REVIEW]] The bank must confirm this is true (suits, arbitration, SARFAESI appeals, insolvency); otherwise give the particulars.
+
+9. Particulars of bank draft/postal order in respect of the application fee:
+
+Application fee of ₹28,000.00 (Rupees Twenty-Eight Thousand Only) under Rule 7 of the Debts Recovery Tribunal (Procedure) Rules, 1993.
+
+Name of the bank on which drawn: __________
+Demand draft no. / online payment reference: __________
+Date: __________
+
+10. Details of documents:
+
+True copies of all documents and evidence of witnesses along with an index of such documents in duplicate, relied upon in support of the claim.
+
+11. List of enclosures:
+
+1. Index of documents, in duplicate, and the documents in item 10;
+2. Statement of account of loan account no. XXXXXX4021, with the certificate under the Bankers' Books Evidence Act, 2026;
+3. Affidavit in support under Section 19(10A), and affidavits of witnesses, if any;
+4. Authority or power of attorney of the officer signing for the Applicant;
+5. Vakalatnama;
+6. Proof of payment of the application fee.
+
+VERIFICATION
+
+I, NEHA DEMO DESHMUKH, son/daughter/wife of Shri ____________________ being the Chief Manager of Bank of Maharashtra holding a valid power of attorney from Bank of Maharashtra do hereby verify that the contents of paras 1 to 11 are true to my personal knowledge and belief and that I have not suppressed any material facts.
 
 Place: Pune
-Date: 21-10-2026
+Date: __/__/2026
 
-Authorised Officer, for the Applicant
+Advocate for the Applicant    >> Signature of the applicant
 
-Advocate for the Applicant
+To
+The Registrar,
+Debts Recovery Tribunal, Pune
+
+AFFIDAVIT IN SUPPORT
+(Section 19(10A) of the Recovery of Debts and Bankruptcy Act, 1993)
+
+I, NEHA DEMO DESHMUKH, Age: 41 years, Occupation: Service, Chief Manager of Bank of Maharashtra, Demo Branch, Pune, do hereby solemnly affirm that I am conversant with the facts from the records of the Applicant and am authorised to swear this affidavit. The facts and pleadings in the accompanying application, the statements pleading documents and the other documentary evidence annexed to it are true as per those records and to my knowledge and belief. The documents filed are true copies of their respective originals.
+
+[[LEGAL_REVIEW]] State which paragraphs are true to the officer's own knowledge and which rest on the bank's records or legal advice. File the affidavits of any witnesses with the application (proviso to Section 19(10A)).
+
+Solemnly affirmed at Pune
+on this ____ day of ______________, 2026
+>> Deponent
+Before me

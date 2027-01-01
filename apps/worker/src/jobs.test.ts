@@ -118,6 +118,86 @@ describe("e-filing bundle preconditions", () => {
   });
 });
 
+describe("e-filing bundle index", () => {
+  it("asks for the defendants before it draws up the index", async () => {
+    const db = {
+      caseForBundle: async () => ({
+        caseNo: "CS/2026/0001",
+        caption: { ...caption, defendants: [], court: { name: "Civil Judge Senior Division", district: "Pune" } },
+        drafts: [{ kind: "plaint" }, { kind: "list_of_documents" }],
+        documents: {},
+      }),
+    } as unknown as Db;
+    const job: Job = { id: "j4", org_id: ORG, case_id: CASE, kind: "efiling_bundle", payload: { annexures: [], include_index: true } };
+    await expect(runJob(job, memoryStore({}), db)).rejects.toThrow(/Add the defendants/);
+  });
+});
+
+describe.skipIf(!toolsPresent)("annexures a registry would not take", () => {
+  const LIST = `${ORG}/${CASE}/drafts/list.pdf`;
+  const PLAINT = `${ORG}/${CASE}/drafts/plaint.pdf`;
+  const SCAN = `${ORG}/${CASE}/scans/s.pdf`;
+  const gs = (args: string[]) =>
+    withTempDirSync((dir) => {
+      const out = join(dir, "o.pdf");
+      execFileSync("gs", ["-q", "-dBATCH", "-dNOPAUSE", "-sDEVICE=pdfwrite", "-sPAPERSIZE=a4", `-sOutputFile=${out}`, ...args]);
+      return readFileSync(out);
+    });
+  const TEXT = ["-c", "/Times-Roman findfont 20 scalefont setfont 72 700 moveto (DEMO) show showpage"];
+  const bundleOf = (scan: Buffer) => {
+    const store = memoryStore({ [PLAINT]: gs(TEXT), [LIST]: gs(TEXT), [SCAN]: scan });
+    const db = {
+      caseForBundle: async () => ({
+        caseNo: "CS/2026/0001",
+        caption: { ...caption, court: { name: "Civil Judge Senior Division", district: "Pune" } },
+        drafts: [
+          { kind: "plaint", docxPath: "", pdfPath: PLAINT },
+          { kind: "list_of_documents", docxPath: "", pdfPath: LIST },
+        ],
+        documents: { d1: { storagePath: SCAN } },
+      }),
+      logUsage: async () => undefined,
+    } as unknown as Db;
+    const job: Job = { id: "j5", org_id: ORG, case_id: CASE, kind: "efiling_bundle", payload: { annexures: [{ document_id: "d1", title: "Statement" }] } };
+    return runJob(job, store, db);
+  };
+  const locked = (user: string) =>
+    withTempDirSync((dir) => {
+      writeFileSync(join(dir, "a.pdf"), gs(TEXT));
+      execFileSync("qpdf", ["--encrypt", user, "owner", "256", "--modify=none", "--", join(dir, "a.pdf"), join(dir, "b.pdf")]);
+      return readFileSync(join(dir, "b.pdf"));
+    });
+
+  it("says which annexure needs a password, and does not retry", async () => {
+    const e = await bundleOf(locked("secret")).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(JobError);
+    expect((e as JobError).message).toMatch(/Annexure A is password-protected/);
+    expect((e as JobError).retry).toBe(false);
+  }, 60_000);
+
+  it("takes a bank statement that opens freely but forbids changes", async () => {
+    expect((await bundleOf(locked(""))).meta.pages).toBe(3);
+  }, 60_000);
+
+  it("names a damaged annexure", async () => {
+    await expect(bundleOf(Buffer.from("%PDF-1.4 broken"))).rejects.toThrow(/Annexure A could not be read/);
+  }, 60_000);
+
+  it("brings heavy scans under the 25 MB filing limit", async () => {
+    // Two pages of 320 dpi colour noise: about 30 MB, the worst case for compression.
+    const noise = `/w 2646 def /h 3742 def 595 842 scale << /ImageType 1 /Width w /Height h /BitsPerComponent 8 /Decode [0 1 0 1 0 1] /ImageMatrix [w 0 0 h neg 0 h] /DataSource { 300 string dup 0 1 299 { 1 index exch rand 255 and put } for pop } >> /DeviceRGB setcolorspace image showpage`;
+    const scan = withTempDirSync((dir) => {
+      writeFileSync(join(dir, "n.ps"), `${noise}\ninitgraphics ${noise}`);
+      execFileSync("gs", ["-q", "-dBATCH", "-dNOPAUSE", "-sDEVICE=pdfwrite", "-sPAPERSIZE=a4", "-dDownsampleColorImages=false", "-dAutoFilterColorImages=false", "-dColorImageFilter=/DCTEncode", `-sOutputFile=${join(dir, "n.pdf")}`, "-c", "<< /ColorImageDict << /QFactor 0.4 /HSamples [1 1 1 1] /VSamples [1 1 1 1] >> >> setdistillerparams", "-f", join(dir, "n.ps")]);
+      return readFileSync(join(dir, "n.pdf"));
+    });
+    expect(scan.length).toBeGreaterThan(25 * 1024 * 1024);
+    const res = await bundleOf(scan);
+    expect(res.meta.bytes).toBeLessThan(25 * 1024 * 1024);
+    expect(res.meta.imageDpi).toBeDefined();
+  }, 180_000);
+});
+
 describe("case export", () => {
   const job: Job = { id: "j9", org_id: ORG, case_id: CASE, kind: "case_export", payload: {} };
   const exportDb = (files: string[]) =>

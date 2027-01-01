@@ -42,7 +42,7 @@ export function schemeRefusal(message: string): string {
   return "Your office's scheme does not allow this right now. Ask Promenix.";
 }
 
-export async function insertCase(supabase: Supabase, v: CaseHeader): Promise<{ caseId: string; orgId: string } | { error: string }> {
+export async function insertCase(supabase: Supabase, v: CaseHeader): Promise<{ caseId: string; orgId: string; borrowerSaved: boolean } | { error: string }> {
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return { error: "Sign in again." };
   const { data: me } = await supabase.from("profiles").select("org_id").eq("id", auth.user.id).single();
@@ -68,7 +68,7 @@ export async function insertCase(supabase: Supabase, v: CaseHeader): Promise<{ c
     return { error: "Only an admin can open cases." };
   }
 
-  await supabase.from("parties").insert({
+  const { error: partyErr } = await supabase.from("parties").insert({
     org_id: me.org_id,
     case_id: c.id,
     role: "borrower",
@@ -77,5 +77,5 @@ export async function insertCase(supabase: Supabase, v: CaseHeader): Promise<{ c
     address: v.borrowerAddress || null,
   });
   if (v.facilityType) await supabase.from("loans").insert({ org_id: me.org_id, case_id: c.id, facility_type: v.facilityType });
-  return { caseId: c.id as string, orgId: me.org_id as string };
+  return { caseId: c.id as string, orgId: me.org_id as string, borrowerSaved: !partyErr };
 }

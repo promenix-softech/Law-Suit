@@ -93,7 +93,7 @@
 - [x] Worker: converters run in their own process group (whole group killed on timeout), `-dSAFER` explicit, ocrmypdf `--max-image-mpixels 150`
 - [x] CI: `permissions: contents: read`; Dependabot (npm, actions, docker); `security.yml` (pnpm audit, gitleaks, no-PHP, client-secret grep, CodeQL on public repos)
 - [ ] Owner: Supabase → Auth → enable leaked-password protection; confirm public sign-ups are off
-- [ ] Worker sandbox before real data: run soffice/gs/ocrmypdf as a separate uid in bwrap/nsjail with no network and RLIMITs; per-bundle page budget (plan: 1,000) and per-job wall clock
+- [x] Worker sandbox before real data: converters as a separate user in a container with no network and limits; per-bundle page budget (1,000) and per-job wall clock (ADR 0003)
 - [x] Upload names: stored as `<ts>-<uuid>.<ext>` (13 Nov, see below)
 - [x] Atomic OCR start (15 Nov, see "Review follow-ups" below)
 
@@ -294,10 +294,18 @@ Owner's request (15 Nov): approval requests in a window of their own; more contr
 - [x] An approved plaint goes back to drafting when changed (lifecycle `approved → drafting`, migration `20261030020000`); refused once it is with the notary or the court
 - [x] Case page "Next step" card + milestone checklist (`lib/next-step.ts`, computed in code, unit-tested); dashboard: active cases, claims in progress, overdue, pipeline by stage, case age, animated counters; archived cases out of every count and queue
 - [x] Security review (FAIL → fixed, migration `20261030030000`): archived means read-only on every path, nested triggers included (an approver could decide a paper of an archived case through `apply_approval`); archiving sends papers in approval back to draft and cancels open field tasks; no approval, field upload or admin document/task write on an archived case; the plaint lock at the notary and the reopen of an approved plaint are database triggers; a corrected file is recorded only by its uploader (`uploaded_by_me`); uploaded DOCX checked from the ZIP central directory before unpacking (zip bombs, > 5 MB text, too many parts, macros / embedded objects, external links refused); paragraph scan rewritten as a linear tag pass that refuses broken nesting; sign-out on a firm mismatch re-checks the mismatch and ends only this device's session; `firm_by_code` returns the name only
-- [ ] Worker: run LibreOffice without network access and sandboxed before hand-corrected (uploaded) DOCX files are converted to PDF/A
+- [x] Worker (ADR 0003): run LibreOffice without network access and sandboxed before hand-corrected (uploaded) DOCX files are converted to PDF/A
 - [x] Re-review (PASS after two rounds): uploads inflated with a hard cap at their declared sizes (ZIP files that lie about sizes refused); a draft's case / kind / language cannot change (`20261030040000`); no new plaint once the case is with the notary (`20261030050000`)
 - [x] Applied the six migrations (`20261030000000` … `20261030050000`) to the demo DB and set the firm codes after the merge
 - [ ] Owner: Hostinger DNS → CNAME `nirmal.civilsuits` → `cname.vercel-dns.com`; remove `satyam.civilsuits.promenix.in` from the Vercel project (the owner dropped the second demo office, 6 Nov; its demo data is to be deleted from the demo DB); then Vercel env `FIRM_SUBDOMAINS=1`; Supabase redirect URLs: add `https://*.civilsuits.promenix.in/auth/set-password`
+
+## Document worker ready for a server (1 Jan 2027)
+- [x] Run for the first time in its real images against a full local stack; 71 worker tests and `local-check` (PDF/A, bundle, filing record, bulk upload, ZIP) pass on demo data. Findings and design: `docs/adr/0003-worker-sandbox-and-leases.md`
+- [x] Migration `20270101010000_worker_leases` (renewable leases, delayed retries, dead jobs closed) — **not yet applied to the live DB**; apply it before the worker starts
+- [x] Converters in their own container without network or keys; job files only in memory; health checks; install steps in `docs/runbooks/worker-server.md`
+- [x] Bulk upload: account numbers and names read from tables and letters; the demo bank files split correctly with Marathi OCR on (before: 6 groups instead of 2)
+- [x] Independent security review: 3 high and 2 medium findings (hostile page text hanging the worker, a taken-over converter reaching later jobs, key change not taking effect, held-back package fixes, memory on large bundles) fixed and retested
+- [ ] Owner: choose and buy the server, create the `doc-worker` key, run `deploy/worker/setup-host.sh`
 
 ## Next (Phase 1)
 - [ ] Owner: VPS for the worker (Docker), service-role key there only; run converters without network before real data
@@ -348,3 +356,35 @@ See `docs/open-questions.md`.
 - Court-fee slabs below ₹1 lakh; cap (₹3L vs ₹10L)
 - Advocates' Welfare Fund stamp amount (statute ₹20)
 - Order XXXVII exact averment; Marathi legal terms marked †
+
+## Case from the bank's file, GST invoices, Android (2 Jan 2027, branch w-intake)
+- [x] Flow tests without Docker: `pnpm test:flows` (`scripts/test-flows.sh`) runs the server code of whole flows against a throwaway Postgres with every migration, as the signed-in user (RLS on), with a local stand-in for Sarvam. 12 cases for the intake, 2 for invoices
+- [x] Intake, fixed: a failed file move or save no longer throws away the values the admin checked; a busy reader or a lost connection is asked again instead of deleting the upload; a failed "apply" is shown, not hidden; an unticked value that is too long no longer blocks opening; partly read and empty files say so; an amount of 0 is refused
+- [x] Several guarantors: one field, separated by `;`, one party each with their own address. Correcting a misread guarantor renames that party instead of adding another defendant
+- [x] Review warnings (never a block): dates out of order or in the future, outstanding with a digit too many or too few, guarantor = borrower, guarantors run together
+- [x] Branch: by IFSC; by name only within the same bank, when exactly one fits; an unknown branch says so, with a link to Masters
+- [x] GST invoices: `20270101183000_invoice_gst_required` finishes the open step of 17 Nov (old function dropped, `platform_invoices` returns the kept details) and refuses an invoice without the supplier's GSTIN, the SAC or the office's address. The page lists what is missing. Checked on a fresh database and on a copy of the hosted state
+- [x] Android: target API 36, version files, signing key read from outside the repo, Play drafts in `docs/play-store/`
+- [ ] Hosted demo database: apply `20270101183000` BEFORE deploying this web version (the new "Save prices" passes the address; the old web version keeps working with the new functions)
+- [ ] Owner, once registered: `BILLING_SUPPLIER_GSTIN` and `BILLING_SUPPLIER_ADDRESS` in Vercel; the SAC from the CA
+- [ ] Android: neither app has been built with these changes (no SDK in the cloud); steps in `docs/play-store/build-on-laptop.md`
+- [ ] The new review screen has not been clicked through in a browser (the e2e job needs Docker)
+- [ ] A bank file of more than 10 pages is refused by the reader: split it first
+
+## Done (legal templates and court fee, 2 Jan 2027, branch w-legal)
+- [x] Bank certificate in the Bankers' Books Evidence Act, 2026 forms (Second Schedule for computer records, First for ledgers); plaint, list of documents and DRT application cite the Act by filing date
+- [x] Maharashtra court fee from ₹1 up, with the ₹3 lakh maximum; other states say "not supported"; vakalatnama stamp amounts
+- [x] Route of the suit: from ₹3 lakh the approver records commercial / commercial summary / civil summary with a reason; until then commercial with 12A, and the plaint waits
+- [x] DRT Original Application in Form I (items 1 to 11 with 3A), DRT interim application (s.19(13)), commercial interim application (O.38 r.5, O.39 r.1(b)), statement of truth in the prescribed words
+- [x] `docs/legal-sources.md`: source of every rule and how it was read
+- Migration `20270102000000_suit_route.sql` must be applied BEFORE this code is deployed: the case page reads its columns
+- Pending: advocate's review of every draft; DRT vakalatnama and index; DRT Regulations 2024 layout per bench
+
+## Joined (2 Jan 2027, branch w-join): worker, legal, Marathi, intake and the dependency fixes
+Release order. Each step waits for the owner's yes; the SQL goes in BEFORE the code, in this order:
+1. `20270101010000_worker_leases`, `20270101183000_invoice_gst_required`, `20270102000000_suit_route`, `20270102010000_marathi_plaint_case_status`, `20270102020000_drt_approval`
+2. Merge to the production branch (Vercel deploys it)
+3. The worker on its server: `docs/runbooks/worker-server.md`
+- [x] Fixed while joining: approving a DRT Original Application now moves the case, as a plaint does; the worker's messages have Marathi, with a coverage test
+- [ ] DRT: no filing bundle, vakalatnama or index, so an approved DRT case cannot reach "ready for e-filing" yet
+- [ ] Browser tests (`apps/web/e2e`) not run: they need GitHub CI, whose workflows are switched off

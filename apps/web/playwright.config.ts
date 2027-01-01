@@ -40,7 +40,7 @@ export default defineConfig({
       url: `http://localhost:${PORT}/login`,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
-      env: { SARVAM_API_KEY: "e2e-dummy", SARVAM_BASE_URL: `http://127.0.0.1:${SARVAM_MOCK_PORT}` },
+      env: { SARVAM_API_KEY: "e2e-dummy", SARVAM_BASE_URL: `http://127.0.0.1:${SARVAM_MOCK_PORT}`, BILLING_SUPPLIER_GSTIN: "27AAPFU0939F1ZV", BILLING_SUPPLIER_ADDRESS: "Synthetic address, Pune" },
     },
   ],
 });

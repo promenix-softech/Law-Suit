@@ -1,19 +1,15 @@
-import { rupees } from "@civil-suits/domain";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import type { CaptionInput } from "./caption";
 import { buildInterimApplication } from "./interimApplication";
 import { toPlainText } from "./model";
-
-const base: CaptionInput = {
-  court: { name: "Commercial Court", place: "Pune" },
-  year: 2026,
-  suitType: "commercial",
-  bank: { name: "State Bank of India", branch: "Demo Branch, Pune" },
-  defendants: [{ name: "Vijay Sample Jadhav", role: "borrower", address: null }],
-};
+import { interimFixture } from "./testFixtures";
 
 describe("buildInterimApplication", () => {
-  const t = toPlainText(buildInterimApplication({ ...base, claimPaise: rupees(8_90_000), filingDate: "2026-10-22" }));
+  const t = toPlainText(buildInterimApplication(interimFixture));
+
+  it("matches the golden text", () => {
+    expect(t).toBe(readFileSync(new URL("./__golden__/interim_application.en.txt", import.meta.url), "utf8"));
+  });
 
   it("is filed in the commercial suit and cites the claim from code", () => {
     expect(t).toContain("INTERIM APPLICATION NO. __________/2026");
@@ -21,12 +17,21 @@ describe("buildInterimApplication", () => {
     expect(t).toContain("₹8,90,000.00");
   });
 
-  it("flags the provision, grounds, 12A statement and verification", () => {
-    expect(t.match(/\[\[LEGAL_REVIEW\]\]/g)!.length).toBeGreaterThanOrEqual(7);
-    expect(t).toMatch(/\[\[LEGAL_REVIEW\]\] \d+\. Statement that the suit contemplates urgent interim relief/);
+  it("asks for what Order XXXVIII Rule 5 needs, and gives the Order XXXIX Rule 3 undertaking in its present words", () => {
+    expect(t).toContain("Estimated value");
+    expect(t).toContain("speed post with registration");
+    expect(t).not.toContain("registered post");
   });
 
-  it("refuses a non-commercial suit", () => {
-    expect(() => buildInterimApplication({ ...base, suitType: "ordinary", claimPaise: 1, filingDate: "2026-10-22" })).toThrow();
+  it("leaves urgency, prima facie case and balance of convenience to the advocate", () => {
+    for (const gap of ["Facts showing that", "Prima facie case", "Balance of convenience"]) {
+      expect(t).toMatch(new RegExp(`\\[\\[LEGAL_REVIEW\\]\\] \\d+\\. ${gap}`));
+    }
+  });
+
+  it("works for a commercial summary suit and refuses a non-commercial one", () => {
+    expect(toPlainText(buildInterimApplication({ ...interimFixture, suitType: "summary_o37", commercial: true }))).toContain("COMMERCIAL SUMMARY SUIT NO.");
+    expect(() => buildInterimApplication({ ...interimFixture, suitType: "summary_o37" })).toThrow();
+    expect(() => buildInterimApplication({ ...interimFixture, suitType: "ordinary" })).toThrow();
   });
 });

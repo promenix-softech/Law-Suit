@@ -56,7 +56,7 @@ The Defendants agreed and assured to abide by the terms and conditions contained
 
 4. The Defendants signed the application cum proposal, accepted the terms and conditions contained therein, and agreed and assured to abide by them. By the said documents the Defendants assured to repay the loan amount on demand with interest at the rate aforesaid, and the said facilities are governed by the terms and conditions contained in the said documents.
 
-5. In pursuance of the aforesaid arrangement, the Defendant No. 1 opened Loan Account No. XXXXXX0041 and XXXXXX0087 with the Plaintiff Bank, in which entries are made as and when the transactions take place. The Plaintiff is required by law to maintain accounts and has maintained them in the usual and ordinary course of its business. A true and certified extract of the said accounts, with a certificate in accordance with the provisions of the Bankers' Books Evidence Act, 1891, is produced herewith.
+5. In pursuance of the aforesaid arrangement, the Defendant No. 1 opened Loan Account No. XXXXXX0041 and XXXXXX0087 with the Plaintiff Bank, in which entries are made as and when the transactions take place. The Plaintiff is required by law to maintain accounts and has maintained them in the usual and ordinary course of its business. A true and certified extract of the said accounts, with a certificate in accordance with the provisions of the Bankers' Books Evidence Act, 2026, is produced herewith.
 
 6. That a sum of Rs. 11,62,480/- (Eleven Lakh Sixty-Two Thousand Four Hundred and Eighty Rupees Only) is due and outstanding in the said loan accounts as on 30.06.2026, inclusive of interest applied up to 30.06.2026, payable by the Defendants to the Plaintiff Bank jointly and severally.
 
@@ -99,9 +99,4 @@ DATE: __/__/2026
 
 ADVOCATE FOR PLAINTIFF    >> PLAINTIFF
 
-STATEMENT OF TRUTH
-
-[[LEGAL_REVIEW]] Statement of truth in the format prescribed for commercial suits, by the authorised officer of the Plaintiff.
-
-
->> PLAINTIFF
+This plaint is verified by the Statement of Truth of the Plaintiff's authorised officer filed with it, under Order VI Rule 15A of the Code of Civil Procedure, 1908 as applicable to commercial disputes.

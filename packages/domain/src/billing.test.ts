@@ -3,6 +3,7 @@ import {
   financialYear,
   gstinValid,
   gstSplit,
+  invoiceGaps,
   invoiceNumber,
   monthBounds,
   monthlyCharge,
@@ -126,5 +127,30 @@ describe("gstinValid", () => {
     expect(gstinValid("27AAPFU0939F1ZV")).toBe(true);
     expect(gstinValid("27AAPFU0939F1ZW")).toBe(false);
     expect(gstinValid("27AAPFU0939F1Z")).toBe(false);
+  });
+});
+
+describe("invoiceGaps", () => {
+  const full = {
+    supplierGstin: "27AAPFU0939F1ZV",
+    supplierState: "27",
+    supplierAddress: "Synthetic address, Pune",
+    sacCode: "998213",
+    recipientAddress: "Demo Road, Pune",
+  };
+  it("is empty only when everything a tax invoice needs is there", () => {
+    expect(invoiceGaps(full)).toEqual([]);
+  });
+  it("names each missing detail", () => {
+    expect(invoiceGaps({ supplierGstin: null, supplierState: "27", supplierAddress: " ", sacCode: null, recipientAddress: null })).toEqual([
+      "supplier_gstin",
+      "supplier_address",
+      "sac",
+      "recipient_address",
+    ]);
+  });
+  it("refuses a GSTIN with a wrong check character or of another state", () => {
+    expect(invoiceGaps({ ...full, supplierGstin: "27AAPFU0939F1ZX" })).toEqual(["supplier_gstin_invalid"]);
+    expect(invoiceGaps({ ...full, supplierState: "29" })).toEqual(["supplier_gstin_invalid"]);
   });
 });

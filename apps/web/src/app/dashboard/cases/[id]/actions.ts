@@ -2,12 +2,26 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { canTransition, courtFeeFor, drtFee, isStateCode, particularsOfClaim, recoveryForum, type CaseStatus } from "@civil-suits/domain";
+import {
+  canTransition,
+  commercialCheck,
+  courtFeeFor,
+  drtFee,
+  isStateCode,
+  particularsOfClaim,
+  recoveryForum,
+  suitRoute,
+  vakalatnamaStamps,
+  type CaseStatus,
+  type SuitRouteDecision,
+} from "@civil-suits/domain";
 import { startExtraction, startOcr } from "./ocr-actions";
 import {
   buildAddressMemo,
   buildAffidavit,
+  buildAffidavitMr,
   buildBbeCertificate,
+  buildDrtInterimApplication,
   buildCourtFeeLetter,
   buildDemandNotice,
   buildDemandNoticeMr,
@@ -17,7 +31,9 @@ import {
   buildListOfDocuments,
   buildOriginalApplication,
   buildPlaint,
+  buildPlaintMr,
   buildVakalatnama,
+  buildVakalatnamaMr,
   courtTitle,
   standardDocuments,
   suitTypeOf,
@@ -94,7 +110,7 @@ export async function recordUpload(input: z.input<typeof UploadInput>): Promise<
 }
 
 const CASE_SELECT =
-  "id, org_id, case_no_internal, status, needs_12a, suit_type, is_commercial, urgent_interim_relief, claim_amount_paise, signatory_name, signatory_designation, signatory_age, penal_interest_paise, expenses_paise, organizations(name), courts(name, district, court_type, state, header_template), bank_branches(branch_name, address, banks(name)), parties(name, role, address, position, through_capacity, through_name, name_mr, address_mr, through_name_mr), loans(facility_type, account_last4, sanction_date, sanction_amount_paise, roi_bps, npa_date, outstanding_paise, interest_upto_date, application_date, purpose, executed_docs, tenure_months, created_at), notices(sent_at), mediations(outcome, report_path, report_date)";
+  "id, org_id, case_no_internal, status, needs_12a, suit_type, is_commercial, urgent_interim_relief, suit_route, claim_amount_paise, signatory_name, signatory_designation, signatory_age, penal_interest_paise, expenses_paise, organizations(name), courts(name, district, court_type, state, header_template), bank_branches(branch_name, address, banks(name)), parties(name, role, address, position, through_capacity, through_name, name_mr, address_mr, through_name_mr), loans(facility_type, account_last4, sanction_date, sanction_amount_paise, roi_bps, npa_date, outstanding_paise, interest_upto_date, application_date, purpose, executed_docs, tenure_months, created_at), notices(sent_at), mediations(outcome, report_path, report_date)";
 
 type CaseRow = {
   id: string;
@@ -134,6 +150,7 @@ type CaseDetail = CaseRow & {
   suit_type: SuitType | null;
   is_commercial: boolean;
   urgent_interim_relief: boolean;
+  suit_route: SuitRouteDecision | null;
   claim_amount_paise: number | string | null;
   signatory_name: string | null;
   signatory_designation: string | null;
@@ -149,6 +166,10 @@ type CaseDetail = CaseRow & {
   mediations: { outcome: string | null; report_path: string | null; report_date: string | null }[] | null;
 };
 
+const ROUTE_PENDING = "The advocate must first choose the route of this suit (Route of the suit, on the case page): it decides the court, Section 12A mediation and the wording of the plaint.";
+/** What a bank debt for the DRT needs from here; the civil suit papers do not apply. */
+const DRT_KINDS: ReadonlySet<DocKind> = new Set<DocKind>(["original_application", "interim_application", "bbe_certificate"]);
+
 const PENAL_PENDING = "Enter the penal interest in Suit particulars first (0 for NIL) — it decides the suit amount and court fee, then regenerate the plaint.";
 
 /** Assembles the template for one document kind from case data. Amounts come from the DB / domain code. */
@@ -163,14 +184,6 @@ function buildModel(kind: DocKind, c: CaseDetail, version: number, config: Offic
   }
   const bank = { name: one(branch?.banks ?? null)?.name ?? "the Bank", branch: branch?.branch_name ?? "", address: branch?.address ?? null };
   const office = config.profile;
-  const loanBase = {
-    facilityType: loan.facility_type ?? "Loan",
-    accountLast4: loan.account_last4,
-    sanctionDate: loan.sanction_date,
-    sanctionAmountPaise: loan.sanction_amount_paise == null ? null : Number(loan.sanction_amount_paise),
-    rateBps: loan.roi_bps,
-    npaDate: loan.npa_date,
-  };
   const defendants: Defendant[] = parties.map((p) => ({
     name: p.name,
     role: p.role,
@@ -219,41 +232,58 @@ function buildModel(kind: DocKind, c: CaseDetail, version: number, config: Offic
   if (!court) return "Assign a court to the case first.";
   // Bank debts of ₹20 lakh or more go to the DRT; the civil court has no jurisdiction.
   const forum = recoveryForum({ claimPaise: claim.totalPaise, lenderIsBank: true }).forum;
-  if (forum === "drt" && kind !== "original_application") return "Claim of ₹20 lakh or more: generate the DRT Original Application instead.";
+  if (forum === "drt" && !DRT_KINDS.has(kind)) return "Claim of ₹20 lakh or more: generate the DRT Original Application instead.";
   const sentOn = (c.notices ?? []).flatMap((n) => (n.sent_at ? [n.sent_at] : [])).sort().pop();
+  const officer = c.signatory_name ? { name: c.signatory_name, designation: c.signatory_designation, age: c.signatory_age } : null;
+  const drtCase = {
+    bench: { name: courtTitle(court.name, court.district), place: court.district },
+    year: Number(todayIST().slice(0, 4)),
+    bank,
+    officer,
+    defendants,
+    facilities,
+    npaDate,
+    claimPaise: claim.totalPaise,
+    claimAsOn: loan.interest_upto_date,
+    filingDate: todayIST(),
+  };
   if (kind === "original_application") {
     if (forum !== "drt") return "The DRT is only for bank debts of ₹20 lakh or more.";
     if (court.court_type !== "drt") return "Assign a DRT bench as the court for this case first.";
     return buildOriginalApplication({
-      bench: { name: courtTitle(court.name, court.district), place: court.district },
-      year: Number(todayIST().slice(0, 4)),
-      bank,
-      defendants: parties.map((p) => ({ name: p.name, role: p.role, address: p.address })),
-      loan: loanBase,
-      claimPaise: claim.totalPaise,
-      claimAsOn: loan.interest_upto_date,
+      ...drtCase,
       feePaise: drtFee(claim.totalPaise),
       notice: sentOn ? { date: sentOn.slice(0, 10) } : null,
-      filingDate: todayIST(),
     });
+  }
+  if (kind === "interim_application" && forum === "drt") {
+    if (court.court_type !== "drt") return "Assign a DRT bench as the court for this case first.";
+    return buildDrtInterimApplication(drtCase);
   }
   const captionInput: CaptionInput = {
     court: { name: courtTitle(court.name, court.district), place: court.district, heading: court.header_template },
     year: Number(todayIST().slice(0, 4)),
     suitType: suitTypeOf(c),
+    commercial: c.is_commercial,
     bank,
-    officer: c.signatory_name ? { name: c.signatory_name, designation: c.signatory_designation, age: c.signatory_age } : null,
+    officer,
     defendants,
   };
-  if (kind === "vakalatnama") return buildVakalatnama({ ...captionInput, office });
+  if (kind === "vakalatnama")
+    return (language === "mr" ? buildVakalatnamaMr : buildVakalatnama)({ ...captionInput, office, stamps: isStateCode(court.state) ? vakalatnamaStamps(court.state) : null });
   if (kind === "address_memo") return buildAddressMemo(captionInput);
   if (kind === "interim_application") {
-    if (captionInput.suitType !== "commercial" || !c.urgent_interim_relief) {
+    if (!c.is_commercial || !c.urgent_interim_relief) {
       return "An interim application is for commercial suits that seek urgent interim relief.";
     }
     return buildInterimApplication({ ...captionInput, claimPaise: claim.totalPaise, filingDate: todayIST() });
   }
-  if (kind === "affidavit") return buildAffidavit(captionInput);
+  if (kind === "affidavit") return (language === "mr" ? buildAffidavitMr : buildAffidavit)(captionInput);
+
+  // From ₹3 lakh an Order XXXVII suit waits for the advocate's choice of route.
+  const check = commercialCheck({ specifiedValuePaise: claim.totalPaise, lenderIsBank: true, urgentInterimRelief: c.urgent_interim_relief });
+  const routePending = forum !== "drt" && suitRoute(check, config.settings.forum, c.suit_type, c.suit_route).decisionPending;
+  if (routePending && (kind === "plaint" || kind === "draft_decree" || kind === "efiling_sheet")) return ROUTE_PENDING;
 
   const med = (c.mediations ?? []).find(
     (m): m is { outcome: "failed" | "non_starter"; report_path: string; report_date: string } =>
@@ -295,9 +325,9 @@ function buildModel(kind: DocKind, c: CaseDetail, version: number, config: Offic
   };
   if (kind === "draft_decree") return buildDraftDecree(plaintInput);
   if (kind === "list_of_documents") return buildListOfDocuments({ ...captionInput, entries: standardDocuments(plaintInput) });
-  if (kind === "bbe_certificate") return buildBbeCertificate({ ...plaintInput, place: court.district });
+  if (kind === "bbe_certificate") return buildBbeCertificate({ ...plaintInput, place: court.district, issueDate: todayIST() });
   if (kind === "efiling_sheet") return buildEfilingSheet(plaintInput);
-  return buildPlaint(plaintInput);
+  return (language === "mr" ? buildPlaintMr : buildPlaint)(plaintInput);
 }
 
 async function setCaseStatus(supabase: Supabase, c: { id: string; status: CaseStatus; needs_12a?: boolean }, to: CaseStatus) {
@@ -447,7 +477,7 @@ const SUIT_LOCKED: CaseStatus[] = ["notary_stamp", "efiling_ready", "filed", "li
 const SUIT_LOCKED_ERROR = "The plaint has gone to the notary or the court; it can no longer be changed here.";
 
 /** Papers that have a Marathi template; everything else is drafted in English. */
-const MARATHI_KINDS: ReadonlySet<DocKind> = new Set<DocKind>(["demand_notice"]);
+const MARATHI_KINDS: ReadonlySet<DocKind> = new Set<DocKind>(["demand_notice", "plaint", "vakalatnama", "affidavit"]);
 type DraftLanguage = "en" | "mr";
 
 /** Builds a document from case data and stores it as a new draft version (DOCX). */
@@ -465,7 +495,7 @@ export async function generateDraft(caseId: string, kindInput: string, languageI
   if (SUIT_KINDS.has(kind.data) && SUIT_LOCKED.includes(c.status as CaseStatus)) return { ok: false, error: SUIT_LOCKED_ERROR };
   // In a commercial suit the supporting affidavit is the statement of truth.
   const storedKind =
-    kind.data === "affidavit" && suitTypeOf(c as unknown as CaseDetail) === "commercial" ? "statement_of_truth" : kind.data;
+    kind.data === "affidavit" && c.is_commercial ? "statement_of_truth" : kind.data;
 
   let { data: draft } = await supabase
     .from("drafts")
@@ -503,7 +533,8 @@ export async function generateDraft(caseId: string, kindInput: string, languageI
   await supabase.from("drafts").update({ current_version: version, status: "draft" }).eq("id", draft.id);
 
   // (A new plaint version on an approved case sends it back to drafting: database trigger.)
-  const next = ADVANCES_TO[kind.data];
+  // The English papers are the ones filed: a Marathi plaint never moves the case (also a database rule).
+  const next = language === "en" || kind.data === "demand_notice" ? ADVANCES_TO[kind.data] : undefined;
   if (next) await setCaseStatus(supabase, c as CaseRow, next);
 
   revalidatePath(`/dashboard/cases/${caseId}`);
@@ -585,7 +616,7 @@ export async function submitForApproval(draftId: string): Promise<ActionResult> 
 
   const { data: d } = await supabase
     .from("drafts")
-    .select("id, case_id, doc_kind, status, current_version, cases(id, status, penal_interest_paise)")
+    .select("id, case_id, doc_kind, language, status, current_version, cases(id, status, penal_interest_paise)")
     .eq("id", draftId)
     .single();
   if (!d) return { ok: false, error: "Draft not found." };
@@ -601,7 +632,7 @@ export async function submitForApproval(draftId: string): Promise<ActionResult> 
   if (error || !updated?.length) return { ok: false, error: "You cannot submit this draft." };
 
   const c = one(d.cases) as CaseRow | null;
-  if (d.doc_kind === "plaint" && c) await setCaseStatus(supabase, c, "in_approval");
+  if (SUIT_KINDS.has(d.doc_kind) && d.language === "en" && c) await setCaseStatus(supabase, c, "in_approval");
 
   revalidatePath(`/dashboard/cases/${d.case_id}`);
   revalidatePath("/dashboard/approvals");

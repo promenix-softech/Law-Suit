@@ -3,7 +3,7 @@ import { buildTaxInvoice } from "@civil-suits/templates";
 import { renderDocx } from "@/lib/docx";
 import { SUPPLIER } from "@/lib/billing";
 import { isPlatformAdmin } from "@/lib/platform";
-import { loadBillingPlans, loadInvoices, planOn } from "@/lib/platform-billing";
+import { loadInvoices } from "@/lib/platform-billing";
 import { createClient } from "@/lib/supabase/server";
 
 /** Tax invoice as DOCX for the super admin (any office). The database functions check the caller. */
@@ -16,19 +16,18 @@ export async function GET(_req: Request, ctx: RouteContext<"/dashboard/platform/
 
   const inv = (await loadInvoices(supabase, null)).find((r) => r.id === id);
   if (!inv) return new Response("Not found", { status: 404 });
-  // The GST details kept on the invoice; only invoices issued before they were kept fall back to the plan.
-  const kept = inv.recipientState != null;
-  const plan = kept ? null : planOn(await loadBillingPlans(supabase, inv.orgId), inv.periodStart);
-  const recipientGstin = kept ? inv.recipientGstin : (plan?.recipientGstin ?? null);
-  const recipientState = (kept ? inv.recipientState : plan?.recipientState) ?? SUPPLIER.state;
+  // Only the GST details kept on the invoice itself: what it says never follows a later change of the plan.
+  if (!inv.supplierGstin || !inv.sacCode || !inv.recipientState || !SUPPLIER.address) {
+    return new Response("This invoice lacks its GST details. Cancel it and issue it again.", { status: 409 });
+  }
 
   const doc = buildTaxInvoice({
-    supplier: kept ? { ...SUPPLIER, gstin: inv.supplierGstin } : SUPPLIER,
-    recipient: { name: inv.officeName, address: null, gstin: recipientGstin, state: recipientState },
+    supplier: { ...SUPPLIER, address: SUPPLIER.address, gstin: inv.supplierGstin },
+    recipient: { name: inv.officeName, address: inv.recipientAddress, gstin: inv.recipientGstin, state: inv.recipientState },
     invoiceNo: inv.invoiceNo,
     invoiceDate: inv.issuedAt,
     period: { start: inv.periodStart, end: inv.periodEnd },
-    sacCode: kept ? inv.sacCode : (plan?.sacCode ?? null),
+    sacCode: inv.sacCode,
     lines: inv.lines,
     taxablePaise: inv.taxablePaise,
     cgstPaise: inv.cgstPaise,

@@ -1,5 +1,6 @@
 import { formatRs, rupeesInWords, type Paise, type ParticularsOfClaim } from "@civil-suits/domain";
-import { caption, defs, type CaptionInput } from "./caption";
+import { bankersBooksAct } from "./bankersBooks";
+import { caption, defs, isCommercialSuit, type CaptionInput } from "./caption";
 import { BLANK, formatDateDot, joinAnd, pctBps } from "./format";
 import type { Block, DocModel } from "./model";
 
@@ -64,7 +65,7 @@ const forPurpose = (purpose?: string | null) => {
 export function buildPlaint(input: PlaintInput, opts: { decree?: boolean } = {}): DocModel {
   if (!input.facilities.length) throw new Error("At least one loan facility is required");
   const { facilities: fs, claim } = input;
-  const commercial = input.suitType === "commercial";
+  const commercial = isCommercialSuit(input);
   const summary = input.suitType === "summary_o37";
   const D = defs(input);
   const borrower = input.defendants[0]!;
@@ -125,7 +126,7 @@ export function buildPlaint(input: PlaintInput, opts: { decree?: boolean } = {})
       `${cap(D)} signed the application cum proposal, accepted the terms and conditions contained therein, and agreed and assured to abide by them. By the said documents ${D} assured to repay the loan amount on demand with interest at the rate aforesaid, and the said ${fs.length > 1 ? "facilities are" : "facility is"} governed by the terms and conditions contained in the said documents.`,
     ),
     p(
-      `In pursuance of the aforesaid arrangement, the Defendant No. 1 opened Loan Account No. ${accounts(fs)} with the Plaintiff Bank, in which entries are made as and when the transactions take place. The Plaintiff is required by law to maintain accounts and has maintained them in the usual and ordinary course of its business. A true and certified extract of the said account${fs.length > 1 ? "s" : ""}, with a certificate in accordance with the provisions of the Bankers' Books Evidence Act, 1891, is produced herewith.`,
+      `In pursuance of the aforesaid arrangement, the Defendant No. 1 opened Loan Account No. ${accounts(fs)} with the Plaintiff Bank, in which entries are made as and when the transactions take place. The Plaintiff is required by law to maintain accounts and has maintained them in the usual and ordinary course of its business. A true and certified extract of the said account${fs.length > 1 ? "s" : ""}, with a certificate in accordance with the provisions of the ${bankersBooksAct(input.filingDate)}, is produced herewith.`,
     ),
     p(
       `That a sum of ${rs(claim.principalInterestPaise)} is due and outstanding in the said loan account${fs.length > 1 ? "s" : ""} as on ${asOn}, inclusive of interest applied up to ${asOn}, payable by ${D} to the Plaintiff Bank${input.defendants.length > 1 ? " jointly and severally" : ""}.`,
@@ -227,18 +228,17 @@ export function buildPlaint(input: PlaintInput, opts: { decree?: boolean } = {})
     },
     { kind: "lines", lines: [`PLACE: ${input.court.place.toUpperCase()}`, `DATE: __/__/${input.year}`] },
     { kind: "sign2", left: ["", "ADVOCATE FOR PLAINTIFF"], right: ["", "PLAINTIFF"] },
-    { kind: "lines", align: "center", bold: true, lines: [commercial ? "STATEMENT OF TRUTH" : "VERIFICATION"] },
   );
 
   if (commercial) {
-    blocks.push({ kind: "para", legalReview: true, text: "Statement of truth in the format prescribed for commercial suits, by the authorised officer of the Plaintiff." });
+    // The statement of truth is a paper of its own in the bundle (buildAffidavit), not repeated here.
+    blocks.push({ kind: "para", text: "This plaint is verified by the Statement of Truth of the Plaintiff's authorised officer filed with it, under Order VI Rule 15A of the Code of Civil Procedure, 1908 as applicable to commercial disputes." });
   } else {
-    blocks.push({
+    blocks.push({ kind: "lines", align: "center", bold: true, lines: ["VERIFICATION"] }, {
       kind: "para",
       text: `I, ${officer ? officer.name.toUpperCase() : BLANK}, ${officer?.designation?.trim() || "Authorised Officer"}, ${input.bank.name}, ${input.bank.branch}, Age: ${officer?.age ?? "____"} years, Occupation: Service, do hereby state and declare that what is stated in paragraphs 1 to ${n - 1} above is true and correct as per the records of the Bank and to the best of my knowledge, information and belief, and the prayers are as advised. Hence I have signed hereunder at ${input.court.place} on this ____ day of ______________, ${input.year}.`,
-    });
+    }, { kind: "sign2", left: [], right: ["", "PLAINTIFF"] });
   }
-  blocks.push({ kind: "sign2", left: [], right: ["", "PLAINTIFF"] });
 
   return { ...meta(input), blocks };
 }
@@ -256,10 +256,10 @@ export function causeOfAction(input: PlaintInput): string {
 
 function meta(input: PlaintInput): Omit<DocModel, "blocks"> {
   return {
-    templateId: `plaint.${input.suitType}.en`,
-    version: 2,
+    templateId: `plaint.${input.suitType === "summary_o37" && isCommercialSuit(input) ? "commercial_summary" : input.suitType}.en`,
+    version: 3,
     effectiveFrom: "2026-10-26",
-    legalBasis: `CPC Order VII Rule 1; Order XXXVII Rule 2 (summary); Commercial Courts Act 2015 s.12A; Bankers' Books Evidence Act 1891; ${input.courtFeeAct ? `${input.courtFeeAct} Sch. I Art. 1` : "State court-fees law [[LEGAL_REVIEW]]"}`,
+    legalBasis: `CPC Order VII Rule 1; Order XXXVII Rule 2 (summary); Commercial Courts Act 2015 s.12A; ${bankersBooksAct(input.filingDate)}; ${input.courtFeeAct ? `${input.courtFeeAct} Sch. I Art. 1` : "State court-fees law [[LEGAL_REVIEW]]"}`,
     title: "",
     meta: [],
     to: [],

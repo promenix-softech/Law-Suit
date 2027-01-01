@@ -516,6 +516,87 @@ select pg_temp.expect((select status from public.doc_jobs where id = 'a0000000-0
   'a failed attempt is retried');
 rollback;
 
+-- Worker leases (20270101010000): renewal, takeover, closing of dead jobs, hand-back on shutdown.
+begin;
+insert into public.doc_jobs (id, org_id, case_id, kind, payload, created_by) values
+  ('a0000000-0000-0000-0000-000000000003', '11111111-1111-1111-1111-111111111111',
+   'c0000000-0000-0000-0000-000000000002', 'draft_pdf', '{"draft_version_id":"f0000000-0000-0000-0000-000000000002"}',
+   '00000000-0000-0000-0000-0000000000d2');
+select count(*) from public.claim_doc_job();
+create temp table audit_before on commit drop as select count(*) as n from public.audit_log;
+update public.doc_jobs set locked_at = now() - interval '1 minute' where id = 'a0000000-0000-0000-0000-000000000003';
+select pg_temp.expect(public.heartbeat_doc_job('a0000000-0000-0000-0000-000000000003', 1), 'the worker renews its lease');
+select pg_temp.expect((select count(*) from public.audit_log) = (select n from audit_before), 'renewing a lease is not written to the audit log');
+update public.doc_jobs set locked_at = now() - interval '20 minutes' where id = 'a0000000-0000-0000-0000-000000000003';
+select pg_temp.expect((select attempts from public.claim_doc_job()) = 2, 'a job whose worker went silent is taken over');
+select pg_temp.expect(not public.heartbeat_doc_job('a0000000-0000-0000-0000-000000000003', 1), 'the first worker learns it lost the job');
+do $$
+begin
+  perform public.complete_doc_job('a0000000-0000-0000-0000-000000000003',
+    '11111111-1111-1111-1111-111111111111/c0000000-0000-0000-0000-000000000002/drafts/p.pdf', '{}', 1);
+  raise exception 'FAIL: a lost job was completed';
+exception when raise_exception then
+  if sqlerrm like 'FAIL%' then raise; end if;
+  raise notice 'ok - a worker that lost the job cannot complete it';
+end $$;
+select public.fail_doc_job('a0000000-0000-0000-0000-000000000003', 'late', 1);
+select pg_temp.expect((select status from public.doc_jobs where id = 'a0000000-0000-0000-0000-000000000003') = 'running',
+  'nor fail it');
+select public.release_doc_job('a0000000-0000-0000-0000-000000000003', 2);
+select pg_temp.expect((select status = 'queued' and attempts = 1 from public.doc_jobs where id = 'a0000000-0000-0000-0000-000000000003'),
+  'a worker shutting down hands the job back without using up the attempt');
+select pg_temp.expect((select count(*) from public.audit_log) > (select n from audit_before), 'a change of state is');
+select count(*) from public.claim_doc_job();
+select public.fail_doc_job('a0000000-0000-0000-0000-000000000003', 'network', 2);
+select pg_temp.expect((select count(*) from public.claim_doc_job()) = 0, 'a failed attempt waits before the next one');
+update public.doc_jobs set run_after = now() where id = 'a0000000-0000-0000-0000-000000000003';
+select pg_temp.expect((select attempts from public.claim_doc_job()) = 3, 'then it runs again');
+update public.doc_jobs set locked_at = now() - interval '20 minutes' where id = 'a0000000-0000-0000-0000-000000000003';
+select pg_temp.expect((select count(*) from public.claim_doc_job()) = 0, 'a job that killed three workers is not handed out again');
+select pg_temp.expect((select status from public.doc_jobs where id = 'a0000000-0000-0000-0000-000000000003') = 'failed',
+  'it is closed, so the office can queue a new one');
+rollback;
+
+begin;
+insert into public.doc_jobs (id, org_id, case_id, kind, payload, created_by) values
+  ('a0000000-0000-0000-0000-000000000004', '11111111-1111-1111-1111-111111111111',
+   'c0000000-0000-0000-0000-000000000002', 'draft_pdf', '{"draft_version_id":"f0000000-0000-0000-0000-000000000002"}',
+   '00000000-0000-0000-0000-0000000000d2');
+select count(*) from public.claim_doc_job();
+select public.fail_doc_job('a0000000-0000-0000-0000-000000000004', 'Annexure A is password-protected', 1, false);
+select pg_temp.expect((select status from public.doc_jobs where id = 'a0000000-0000-0000-0000-000000000004') = 'failed',
+  'a failure only a person can fix is not retried');
+insert into public.batches (id, org_id, storage_path, sha256, status, attempts, locked_at, created_by) values
+  ('ba000000-0000-0000-0000-0000000000f1', '11111111-1111-1111-1111-111111111111',
+   '11111111-1111-1111-1111-111111111111/ba000000-0000-0000-0000-0000000000f1/scan.pdf', repeat('a', 64),
+   'splitting', 1, now() - interval '5 minutes', '00000000-0000-0000-0000-00000000000a');
+select pg_temp.expect(public.heartbeat_batch('ba000000-0000-0000-0000-0000000000f1', 1)
+  and not public.heartbeat_batch('ba000000-0000-0000-0000-0000000000f1', 2), 'a batch lease is renewed by its holder only');
+select public.release_batch('ba000000-0000-0000-0000-0000000000f1', 1);
+select pg_temp.expect((select status = 'uploaded' and attempts = 0 from public.batches where id = 'ba000000-0000-0000-0000-0000000000f1'),
+  'a batch is handed back on shutdown');
+update public.batches set status = 'splitting', attempts = 3, locked_at = now() - interval '31 minutes'
+ where id = 'ba000000-0000-0000-0000-0000000000f1';
+select pg_temp.expect((select count(*) from public.claim_batch() where id = 'ba000000-0000-0000-0000-0000000000f1') = 0
+  , 'a batch that killed three workers is not handed out again');
+select pg_temp.expect((select status from public.batches where id = 'ba000000-0000-0000-0000-0000000000f1') = 'failed',
+  'and is closed');
+rollback;
+
+do $$
+declare
+  fn text;
+begin
+  foreach fn in array array['heartbeat_doc_job(uuid,int)', 'release_doc_job(uuid,int)', 'fail_doc_job(uuid,text,int,boolean)',
+      'complete_doc_job(uuid,text,jsonb,int)', 'claim_doc_job()', 'claim_batch()', 'heartbeat_batch(uuid,int)', 'release_batch(uuid,int)'] loop
+    if has_function_privilege('authenticated', 'public.' || fn, 'execute') or has_function_privilege('anon', 'public.' || fn, 'execute')
+       or not has_function_privilege('service_role', 'public.' || fn, 'execute') then
+      raise exception 'FAIL: wrong privileges on %', fn;
+    end if;
+  end loop;
+  raise notice 'ok - only the worker may call the queue functions';
+end $$;
+
 -- storage paths: a row can only point inside its own case folder (the worker reads with the service role)
 do $$
 declare
@@ -684,9 +765,10 @@ insert into public.usage_events (org_id, case_id, kind, qty, created_at) values
   ('11111111-1111-1111-1111-111111111111', 'c0000000-0000-0000-0000-000000000001', 'suit_pack', 1, '2026-10-05T06:00:00Z'),
   ('11111111-1111-1111-1111-111111111111', 'c0000000-0000-0000-0000-000000000001', 'suit_pack', 1, '2026-10-09T06:00:00Z'),
   ('11111111-1111-1111-1111-111111111111', 'c0000000-0000-0000-0000-000000000002', 'suit_pack', 1, '2026-09-30T20:00:00Z');
-insert into public.invoices (id, org_id, invoice_no, fy, period_start, period_end, lines, taxable_paise, cgst_paise, sgst_paise, total_paise)
+insert into public.invoices (id, org_id, invoice_no, fy, period_start, period_end, lines, taxable_paise, cgst_paise, sgst_paise, total_paise,
+                             recipient_state, recipient_address, sac_code, supplier_gstin)
 values ('b1000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'PS/2026-27/0001', '2026-27',
-        '2026-10-01', '2026-10-31', '[]', 10000000, 900000, 900000, 11800000);
+        '2026-10-01', '2026-10-31', '[]', 10000000, 900000, 900000, 11800000, '27', 'Synthetic address, Pune', '998213', '27AAPFU0939F1ZV');
 
 begin;
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
@@ -716,8 +798,10 @@ begin
   perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', true);
   set local role authenticated;
   begin
-    insert into public.invoices (org_id, invoice_no, fy, period_start, period_end, lines, taxable_paise, total_paise)
-    values ('11111111-1111-1111-1111-111111111111', 'X/1', '2026-27', '2026-11-01', '2026-11-30', '[]', 0, 0);
+    insert into public.invoices (org_id, invoice_no, fy, period_start, period_end, lines, taxable_paise, total_paise,
+                                 recipient_state, recipient_address, sac_code, supplier_gstin)
+    values ('11111111-1111-1111-1111-111111111111', 'X/1', '2026-27', '2026-11-01', '2026-11-30', '[]', 0, 0,
+            '27', 'Synthetic address, Pune', '998213', '27AAPFU0939F1ZV');
     raise exception 'FAIL: admin wrote an invoice';
   exception when insufficient_privilege then
     raise notice 'ok - app users cannot write invoices';
@@ -2671,7 +2755,7 @@ exception when insufficient_privilege then
 end $$;
 do $$
 begin
-  perform public.platform_issue_invoice('11111111-1111-1111-1111-111111111111', 'PS', null, '2030-01-01', '2030-01-31',
+  perform public.platform_issue_invoice('11111111-1111-1111-1111-111111111111', 'PS', '27AAPFU0939F1ZV', '2030-01-01', '2030-01-31',
     '[{"description": "x", "qty": 1, "ratePaise": 0, "amountPaise": 0}]', 0, 0, 0, 0, 0);
   raise exception 'FAIL: an office admin issued an invoice';
 exception when insufficient_privilege then
@@ -2705,10 +2789,48 @@ select pg_temp.expect(public.billable_suit_packs('22222222-2222-2222-2222-222222
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000e9');
 select public.platform_set_billing_plan('22222222-2222-2222-2222-222222222222', '2026-01-01',
   '[{"upTo": null, "ratePaise": 0}]', 100000, null, '29', null);
+do $$
+begin
+  perform public.platform_issue_invoice('22222222-2222-2222-2222-222222222222', 'PS', '27AAPFU0939F1ZV', '2030-01-01', '2030-01-31',
+    '[{"description": "Monthly fee", "qty": 1, "ratePaise": 100, "amountPaise": 100}]', 100, 0, 0, 18, 118);
+  raise exception 'FAIL: an invoice went out without a SAC';
+exception when check_violation then
+  if sqlerrm <> 'gst: SAC missing' then raise; end if;
+  raise notice 'ok - no invoice without a SAC code';
+end $$;
+select public.platform_set_billing_plan('22222222-2222-2222-2222-222222222222', '2026-01-01',
+  '[{"upTo": null, "ratePaise": 0}]', 100000, null, '29', '998213');
+do $$
+begin
+  perform public.platform_issue_invoice('22222222-2222-2222-2222-222222222222', 'PS', '27AAPFU0939F1ZV', '2030-01-01', '2030-01-31',
+    '[{"description": "Monthly fee", "qty": 1, "ratePaise": 100, "amountPaise": 100}]', 100, 0, 0, 18, 118);
+  raise exception 'FAIL: an invoice went out without the office''s address';
+exception when check_violation then
+  if sqlerrm <> 'gst: recipient address missing' then raise; end if;
+  raise notice 'ok - no invoice without the office''s address';
+end $$;
+select public.platform_set_billing_plan('22222222-2222-2222-2222-222222222222', '2026-01-01',
+  '[{"upTo": null, "ratePaise": 0}]', 100000, null, '29', '998213', 'Synthetic address, Bengaluru');
+do $$
+declare g text;
+begin
+  foreach g in array array[null, '', '29AAPFU0939F1ZV', 'NOT-A-GSTIN'] loop
+    begin
+      perform public.platform_issue_invoice('22222222-2222-2222-2222-222222222222', 'PS', g, '2030-01-01', '2030-01-31',
+        '[{"description": "Monthly fee", "qty": 1, "ratePaise": 100, "amountPaise": 100}]', 100, 0, 0, 18, 118);
+      raise exception 'FAIL: an invoice went out with supplier GSTIN %', g;
+    exception when check_violation then
+      if sqlerrm <> 'gst: supplier GSTIN missing' then raise; end if;
+    end;
+  end loop;
+  raise notice 'ok - no invoice without the supplier''s own GSTIN';
+end $$;
+select pg_temp.expect((select count(*) from public.platform_invoices('22222222-2222-2222-2222-222222222222')) = 0,
+  'a refused invoice uses up no number');
 select public.platform_set_billing_plan('11111111-1111-1111-1111-111111111111', '2026-01-01',
-  '[{"upTo": 100, "ratePaise": 150000}, {"upTo": null, "ratePaise": 60000}]', 1000000, null, '27', '998213');
+  '[{"upTo": 100, "ratePaise": 150000}, {"upTo": null, "ratePaise": 60000}]', 1000000, null, '27', '998213', 'Synthetic address, Pune');
 select public.platform_set_billing_plan('11111111-1111-1111-1111-111111111111', '2026-01-01',
-  '[{"upTo": null, "ratePaise": 60000}]', 500000, null, '27', '998213');
+  '[{"upTo": null, "ratePaise": 60000}]', 500000, null, '27', '998213', 'Synthetic address, Pune');
 select pg_temp.expect(
   (select count(*) = 1 and min(minimum_paise) = 500000 from public.platform_billing_plans('11111111-1111-1111-1111-111111111111')),
   'the super admin sets an office''s billing plan; the same start date replaces it');
@@ -2716,7 +2838,7 @@ select pg_temp.expect(public.billable_suit_packs('11111111-1111-1111-1111-111111
   'the super admin can count an office''s suit packs');
 do $$
 begin
-  perform public.platform_issue_invoice('11111111-1111-1111-1111-111111111111', 'PS', null, '2030-01-01', '2030-01-31',
+  perform public.platform_issue_invoice('11111111-1111-1111-1111-111111111111', 'PS', '27AAPFU0939F1ZV', '2030-01-01', '2030-01-31',
     '[{"description": "Monthly fee", "qty": 2, "ratePaise": 100, "amountPaise": 300}]', 300, 27, 27, 0, 354);
   raise exception 'FAIL: a line with a wrong amount was accepted';
 exception when check_violation then
@@ -2724,7 +2846,7 @@ exception when check_violation then
 end $$;
 do $$
 begin
-  perform public.platform_issue_invoice('11111111-1111-1111-1111-111111111111', 'PS', null, '2030-01-01', '2030-01-31',
+  perform public.platform_issue_invoice('11111111-1111-1111-1111-111111111111', 'PS', '27AAPFU0939F1ZV', '2030-01-01', '2030-01-31',
     '[{"description": "Monthly fee", "qty": 1, "ratePaise": 100, "amountPaise": 100}]', 999, 0, 0, 0, 999);
   raise exception 'FAIL: lines not adding up were accepted';
 exception when check_violation then
@@ -2732,7 +2854,7 @@ exception when check_violation then
 end $$;
 do $$
 begin
-  perform public.platform_issue_invoice('11111111-1111-1111-1111-111111111111', 'PS', null, '2030-01-01', '2030-01-31',
+  perform public.platform_issue_invoice('11111111-1111-1111-1111-111111111111', 'PS', '27AAPFU0939F1ZV', '2030-01-01', '2030-01-31',
     '[{"description": "Monthly fee", "qty": 1, "ratePaise": 100, "amountPaise": 100}]', 100, 0, 0, 18, 118);
   raise exception 'FAIL: IGST inside Maharashtra was accepted';
 exception when check_violation then
@@ -2740,16 +2862,16 @@ exception when check_violation then
 end $$;
 do $$
 begin
-  perform public.platform_issue_invoice('11111111-1111-1111-1111-111111111111', 'PSXY', null, '2030-01-01', '2030-01-31',
+  perform public.platform_issue_invoice('11111111-1111-1111-1111-111111111111', 'PSXY', '27AAPFU0939F1ZV', '2030-01-01', '2030-01-31',
     '[{"description": "Monthly fee", "qty": 1, "ratePaise": 100, "amountPaise": 100}]', 100, 9, 9, 0, 118);
   raise exception 'FAIL: a 4-character prefix was accepted';
 exception when check_violation then
   raise notice 'ok - the invoice prefix is at most 3 characters';
 end $$;
-create temp table inv1 as select * from public.platform_issue_invoice('11111111-1111-1111-1111-111111111111', 'PS', null,
+create temp table inv1 as select * from public.platform_issue_invoice('11111111-1111-1111-1111-111111111111', 'PS', '27AAPFU0939F1ZV',
   '2030-01-01', '2030-01-31', '[{"description": "Monthly fee", "qty": 1, "ratePaise": 500000, "amountPaise": 500000}]',
   500000, 45000, 45000, 0, 590000);
-create temp table inv2 as select * from public.platform_issue_invoice('22222222-2222-2222-2222-222222222222', 'PS', null,
+create temp table inv2 as select * from public.platform_issue_invoice('22222222-2222-2222-2222-222222222222', 'PS', '27AAPFU0939F1ZV',
   '2030-01-01', '2030-01-31', '[{"description": "Monthly fee", "qty": 1, "ratePaise": 100000, "amountPaise": 100000}]',
   100000, 0, 0, 18000, 118000);
 select pg_temp.expect(
@@ -2758,7 +2880,7 @@ select pg_temp.expect(
   'invoice numbers run in one sequence across offices');
 do $$
 begin
-  perform public.platform_issue_invoice('11111111-1111-1111-1111-111111111111', 'PS', null, '2030-01-01', '2030-01-31',
+  perform public.platform_issue_invoice('11111111-1111-1111-1111-111111111111', 'PS', '27AAPFU0939F1ZV', '2030-01-01', '2030-01-31',
     '[{"description": "Again", "qty": 1, "ratePaise": 100, "amountPaise": 100}]', 100, 9, 9, 0, 118);
   raise exception 'FAIL: a period was invoiced twice';
 exception when unique_violation then
@@ -2775,7 +2897,7 @@ select public.platform_set_invoice_status((select id from inv1), 'paid', 'NEFT-1
 select public.platform_set_billing_plan('11111111-1111-1111-1111-111111111111', '2026-01-01',
   '[{"upTo": null, "ratePaise": 60000}]', 500000, null, '29', '998213');
 select pg_temp.expect(
-  (select recipient_state = '27' and sac_code = '998213' from public.platform_invoices(null) where id = (select id from inv1)),
+  (select recipient_state = '27' and sac_code = '998213' and recipient_address = 'Synthetic address, Pune' and supplier_gstin = '27AAPFU0939F1ZV' from public.platform_invoices(null) where id = (select id from inv1)),
   'an issued invoice keeps the GST details it was issued with');
 select pg_temp.expect(
   (select status = 'paid' and payment_ref = 'NEFT-12345' and paid_at is not null from public.platform_invoices(null) where id = (select id from inv1)),
@@ -2788,7 +2910,7 @@ exception when raise_exception then
   raise notice 'ok - payment details are recorded once';
 end $$;
 select public.platform_set_invoice_status((select id from inv2), 'cancelled', null);
-select public.platform_issue_invoice('22222222-2222-2222-2222-222222222222', 'PS', null, '2030-01-01', '2030-01-31',
+select public.platform_issue_invoice('22222222-2222-2222-2222-222222222222', 'PS', '27AAPFU0939F1ZV', '2030-01-01', '2030-01-31',
   '[{"description": "Monthly fee", "qty": 1, "ratePaise": 90000, "amountPaise": 90000}]', 90000, 0, 0, 16200, 106200);
 select pg_temp.expect(
   (select count(*) from public.platform_invoices('22222222-2222-2222-2222-222222222222')) = 2,
@@ -2806,6 +2928,137 @@ select pg_temp.expect(
   exists (select 1 from public.audit_log where entity = 'invoices' and org_id = '11111111-1111-1111-1111-111111111111'
           and actor_id = '00000000-0000-0000-0000-0000000000e9'),
   'issuing an invoice is in the office''s audit chain, by the super admin');
+rollback;
+
+-- ---------------------------------------------------------------- route of a suit (20270102000000)
+begin;
+update public.cases set assigned_approver = '00000000-0000-0000-0000-0000000000a1'
+  where id = 'c0000000-0000-0000-0000-000000000002';
+insert into public.cases (id, org_id, case_no_internal, assigned_drafter, assigned_approver, created_by, claim_amount_paise,
+                          suit_type, is_commercial, needs_12a)
+  values ('c0000000-0000-0000-0000-0000000000e1', '11111111-1111-1111-1111-111111111111', 'CS-ROUTE',
+          '00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000000a',
+          50000000, 'summary_o37', true, true);
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000d2');
+do $$
+begin
+  perform public.set_suit_route('c0000000-0000-0000-0000-0000000000e1', 'summary_civil', 'Personal loan, not commercial');
+  raise exception 'FAIL: a drafter decided the route';
+exception when insufficient_privilege then
+  raise notice 'ok - a drafter cannot decide the route';
+end $$;
+do $$
+begin
+  update public.cases set suit_route = 'commercial' where id = 'c0000000-0000-0000-0000-0000000000e1';
+  raise exception 'FAIL: a drafter wrote the route';
+exception when insufficient_privilege then
+  raise notice 'ok - a drafter cannot write the route directly';
+end $$;
+do $$
+begin
+  update public.cases set needs_12a = false where id = 'c0000000-0000-0000-0000-0000000000e1';
+  raise exception 'FAIL: a drafter dropped Section 12A';
+exception when insufficient_privilege then
+  raise notice 'ok - a drafter cannot drop Section 12A';
+end $$;
+do $$
+begin
+  update public.cases set claim_amount_paise = null, needs_12a = false where id = 'c0000000-0000-0000-0000-0000000000e1';
+  raise exception 'FAIL: a drafter dropped Section 12A by emptying the claim';
+exception when insufficient_privilege then
+  raise notice 'ok - emptying the claim does not drop Section 12A';
+end $$;
+update public.cases set claim_amount_paise = 20000000, needs_12a = false, is_commercial = false
+  where id = 'c0000000-0000-0000-0000-0000000000e1';
+do $$
+begin
+  update public.cases set claim_amount_paise = 50000000 where id = 'c0000000-0000-0000-0000-0000000000e1';
+  raise exception 'FAIL: the claim came back to Rs 5 lakh without Section 12A';
+exception when insufficient_privilege then
+  raise notice 'ok - a claim raised into the commercial range brings Section 12A back';
+end $$;
+select pg_temp.expect((select not needs_12a from public.cases where id = 'c0000000-0000-0000-0000-0000000000e1'),
+  'Section 12A goes when the claim falls below Rs 3 lakh');
+update public.cases set claim_amount_paise = 50000000, needs_12a = true, is_commercial = true
+  where id = 'c0000000-0000-0000-0000-0000000000e1';
+update public.cases set claim_amount_paise = 250000000, needs_12a = false, is_commercial = false
+  where id = 'c0000000-0000-0000-0000-0000000000e1';
+select pg_temp.expect((select not needs_12a from public.cases where id = 'c0000000-0000-0000-0000-0000000000e1'),
+  'Section 12A goes when the claim reaches the DRT limit');
+update public.cases set claim_amount_paise = 50000000, needs_12a = true, is_commercial = true
+  where id = 'c0000000-0000-0000-0000-0000000000e1';
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a1');
+do $$
+begin
+  perform public.set_suit_route('c0000000-0000-0000-0000-0000000000e1', 'summary_civil', 'no');
+  raise exception 'FAIL: no reason was asked';
+exception when check_violation then
+  raise notice 'ok - leaving mediation out needs a reason';
+end $$;
+select public.set_suit_route('c0000000-0000-0000-0000-0000000000e1', 'summary_civil', 'Personal loan; not a commercial dispute');
+select pg_temp.expect(
+  (select suit_type = 'summary_o37' and not is_commercial and not needs_12a and suit_route_at is not null
+          and suit_route_by = '00000000-0000-0000-0000-0000000000a1'
+   from public.cases where id = 'c0000000-0000-0000-0000-0000000000e1'),
+  'the approver decides the route; who and when are recorded');
+select public.set_suit_route('c0000000-0000-0000-0000-0000000000e1', 'commercial_summary', null);
+select pg_temp.expect(
+  (select suit_type = 'summary_o37' and is_commercial and needs_12a from public.cases where id = 'c0000000-0000-0000-0000-0000000000e1'),
+  'a commercial summary suit keeps Section 12A');
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000b9');
+do $$
+begin
+  perform public.set_suit_route('c0000000-0000-0000-0000-0000000000e1', 'commercial', null);
+  raise exception 'FAIL: another office decided the route';
+exception when insufficient_privilege then
+  raise notice 'ok - another office''s admin cannot decide the route';
+end $$;
+reset role;
+update public.cases set status = 'in_approval' where id = 'c0000000-0000-0000-0000-0000000000e1';
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a1');
+do $$
+begin
+  perform public.set_suit_route('c0000000-0000-0000-0000-0000000000e1', 'commercial', null);
+  raise exception 'FAIL: route changed during approval';
+exception when object_not_in_prerequisite_state then
+  raise notice 'ok - the route is fixed once the plaint is in approval';
+end $$;
+rollback;
+
+-- a Marathi plaint is a second copy: only the English plaint moves the case (20270102010000)
+begin;
+insert into public.drafts (id, org_id, case_id, doc_kind, language, created_by, status, current_version) values
+  ('d0000000-0000-0000-0000-0000000000c1', '11111111-1111-1111-1111-111111111111',
+   'c0000000-0000-0000-0000-000000000001', 'plaint', 'mr', '00000000-0000-0000-0000-0000000000d1', 'in_approval', 1);
+update public.cases set status = 'in_approval', assigned_approver = '00000000-0000-0000-0000-0000000000a1'
+ where id = 'c0000000-0000-0000-0000-000000000001';
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a1');
+insert into public.approvals (org_id, draft_id, decision)
+values ('11111111-1111-1111-1111-111111111111', 'd0000000-0000-0000-0000-0000000000c1', 'approved');
+reset role;
+select pg_temp.expect((select status from public.drafts where id = 'd0000000-0000-0000-0000-0000000000c1') = 'approved',
+  'the Marathi plaint itself is approved');
+select pg_temp.expect((select status from public.cases where id = 'c0000000-0000-0000-0000-000000000001') = 'in_approval',
+  'approving the Marathi plaint does not approve the case');
+update public.cases set status = 'approved' where id = 'c0000000-0000-0000-0000-000000000001';
+update public.drafts set current_version = 2 where id = 'd0000000-0000-0000-0000-0000000000c1';
+select pg_temp.expect((select status from public.cases where id = 'c0000000-0000-0000-0000-000000000001') = 'approved',
+  'a new Marathi version does not reopen an approved case');
+rollback;
+
+-- a DRT Original Application moves the case like a plaint (20270102020000)
+begin;
+insert into public.drafts (id, org_id, case_id, doc_kind, language, created_by, status, current_version) values
+  ('d0000000-0000-0000-0000-0000000000c2', '11111111-1111-1111-1111-111111111111',
+   'c0000000-0000-0000-0000-000000000001', 'original_application', 'en', '00000000-0000-0000-0000-0000000000d1', 'in_approval', 1);
+update public.cases set status = 'in_approval', assigned_approver = '00000000-0000-0000-0000-0000000000a1'
+ where id = 'c0000000-0000-0000-0000-000000000001';
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a1');
+insert into public.approvals (org_id, draft_id, decision)
+values ('11111111-1111-1111-1111-111111111111', 'd0000000-0000-0000-0000-0000000000c2', 'approved');
+reset role;
+select pg_temp.expect((select status from public.cases where id = 'c0000000-0000-0000-0000-000000000001') = 'approved',
+  'approving the DRT Original Application approves the case');
 rollback;
 
 select pg_temp.expect(

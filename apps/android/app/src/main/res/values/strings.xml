@@ -3,5 +3,11 @@
     <string name="app_name">Civil Suits</string>
     <string name="host" translatable="false">civilsuits.promenix.in</string>
     <string name="launch_url" translatable="false">https://civilsuits.promenix.in/dashboard</string>
+    <string name="asset_statements" translatable="false">
+        [{
+            \"relation\": [\"delegate_permission/common.handle_all_urls\"],
+            \"target\": { \"namespace\": \"web\", \"site\": \"https://civilsuits.promenix.in\" }
+        }]
+    </string>
     <color name="brand">#18181B</color>
 </resources>

@@ -1,4 +1,4 @@
-import { commercialCheck, suitRoute, type BankClaimForum, type SuitKind } from "./commercial";
+import { commercialCheck, suitRoute, type BankClaimForum, type SuitKind, type SuitRouteDecision } from "./commercial";
 import { recoveryForum, type RecoveryForum } from "./forum";
 import { formatINR, type Paise } from "./money";
 
@@ -74,8 +74,10 @@ export interface CourtChoiceInput {
   claimPaise: Paise | null;
   lenderIsBank: boolean;
   urgentInterimRelief: boolean;
-  /** The office's setting: Order XXXVII summary suits in the civil court, or commercial suits. */
+  /** The office's setting: Order XXXVII summary procedure, or regular commercial suits. */
   officeForum: BankClaimForum;
+  /** The advocate's recorded choice on the case, if any. */
+  decision?: SuitRouteDecision | null;
   district: string;
   /** The office's own court list (Banks & courts). */
   courts: readonly CourtOption[];
@@ -94,7 +96,7 @@ export interface CourtChoice {
   /** What the advocate still has to confirm, or what is missing. */
   notes: string[];
   /** The same notes as flags, so a screen can word them in its own language. */
-  flags: { place: boolean; drtBench: boolean; noCourt: boolean; several: boolean };
+  flags: { place: boolean; drtBench: boolean; noCourt: boolean; several: boolean; routeDecision: boolean };
 }
 
 const COURT_WORD: Record<RecoveryForum, string> = { civil: "civil court", commercial: "commercial court", drt: "Debts Recovery Tribunal" };
@@ -102,6 +104,9 @@ const COURT_WORD: Record<RecoveryForum, string> = { civil: "civil court", commer
 const PLACE_NOTE =
   "[[LEGAL_REVIEW]] Place: a suit is filed where the borrower lives or works, or where the cause of action arose " +
   "(usually the lending branch) — CPC s.20. The district is the user's choice; the advocate confirms it.";
+const ROUTE_NOTE =
+  "[[LEGAL_REVIEW]] Route: the advocate records on the case page whether this goes as a commercial suit, a commercial " +
+  "summary suit, or (if not a commercial dispute) a summary suit in the civil court. Until then it is treated as commercial.";
 const DRT_NOTE =
   "[[LEGAL_REVIEW]] Which DRT bench hears a district is notified by the Central Government and is not encoded here; " +
   "the advocate confirms the bench.";
@@ -120,7 +125,7 @@ export function chooseCourt(input: CourtChoiceInput): CourtChoice {
       candidates,
       suggested: candidates.find((c) => c.courtType === "civil") ?? candidates[0] ?? null,
       notes: [PLACE_NOTE],
-      flags: { place: true, drtBench: false, noCourt: false, several: false },
+      flags: { place: true, drtBench: false, noCourt: false, several: false, routeDecision: false },
     };
   }
 
@@ -130,23 +135,27 @@ export function chooseCourt(input: CourtChoiceInput): CourtChoice {
     lenderIsBank: input.lenderIsBank,
     urgentInterimRelief: input.urgentInterimRelief,
   });
-  const route = suitRoute(check, input.officeForum, null);
-  const courtType: RecoveryForum = forum.forum === "drt" ? "drt" : route.suitType === "commercial" ? "commercial" : "civil";
+  const route = suitRoute(check, input.officeForum, null, input.decision ?? null);
+  const courtType: RecoveryForum = forum.forum === "drt" ? "drt" : route.isCommercial ? "commercial" : "civil";
   const amount = formatINR(input.claimPaise);
 
   const reason =
     courtType === "drt"
       ? `${amount}: a bank debt of ₹20 lakh or more goes to the Debts Recovery Tribunal (RDB Act, 1993).`
       : courtType === "commercial"
-        ? `${amount}: a commercial suit (₹3 lakh or more, Commercial Courts Act, 2015)${route.needs12A ? "; Sec 12A mediation comes first" : "; urgent interim relief, so no 12A mediation"}.`
+        ? `${amount}: a commercial ${route.suitType === "summary_o37" ? "summary suit under Order XXXVII CPC" : "suit"} (₹3 lakh or more, Commercial Courts Act, 2015)${route.needs12A ? "; Sec 12A mediation comes first" : "; urgent interim relief, so no 12A mediation"}.`
         : route.suitType === "summary_o37"
           ? `${amount}: a summary suit under Order XXXVII CPC in the civil court (the office's setting).`
           : `${amount}: a civil suit.`;
 
   const notes: string[] = [];
-  const flags = { place: false, drtBench: false, noCourt: false, several: false };
+  const flags = { place: false, drtBench: false, noCourt: false, several: false, routeDecision: false };
   let candidates: CourtOption[];
   let suggested: CourtOption | null;
+  if (courtType !== "drt" && route.decisionPending) {
+    flags.routeDecision = true;
+    notes.push(ROUTE_NOTE);
+  }
   if (courtType === "drt") {
     const drts = input.courts.filter((c) => c.courtType === "drt").sort(byName);
     candidates = drts;

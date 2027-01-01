@@ -8,6 +8,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "synthetic-scans": "tsx scripts/synthetic-scans.ts",
+    "local-check": "tsx scripts/local-check.ts",
     "create-invoice": "tsx scripts/create-invoice.ts"
   },
   "dependencies": {

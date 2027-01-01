@@ -4,6 +4,10 @@
  * marked † there are kept in English here until the advocate confirms them.
  */
 
+import { MR_CASE } from "./i18n-case";
+import { MR_MESSAGE_PATTERNS, MR_MESSAGES } from "./i18n-messages";
+import { MR_SCREENS } from "./i18n-screens";
+
 export type Lang = "en" | "mr";
 export const LANG_COOKIE = "lang";
 export const isLang = (v: unknown): v is Lang => v === "en" || v === "mr";
@@ -643,7 +647,6 @@ const MR: Record<string, string> = {
   "Valid until": "वैध — पर्यंत",
   "your own office": "तुमचे स्वतःचे office",
   "No offices yet.": "अजून एकही office नाही.",
-  "Firm code": "Firm code",
   "Since": "सुरुवात",
   "New cases are refused: the scheme has not started yet.": "नवीन प्रकरणे बंद आहेत: scheme अजून सुरू झालेली नाही.",
   "New cases are refused: the scheme has ended.": "नवीन प्रकरणे बंद आहेत: scheme ची मुदत संपली आहे.",
@@ -800,10 +803,65 @@ const MR: Record<string, string> = {
   "Could not change the invoice.": "Invoice बदलता आले नाही.",
   "Marked paid.": "भरले म्हणून नोंदवले.",
   "Invoice cancelled.": "Invoice रद्द झाले.",
+  // GST details an invoice needs
+  "An invoice cannot be issued yet. Missing:": "Invoice अजून काढता येणार नाही. हे बाकी आहे:",
+  "You can still work an invoice out to see its amounts.": "रक्कम पाहण्यासाठी हिशोब मात्र करता येतो.",
+  "This invoice cannot be issued yet: its GST details are not complete.": "हे invoice अजून काढता येणार नाही: GST ची माहिती अपूर्ण आहे.",
+  "Promenix's own GSTIN. Set BILLING_SUPPLIER_GSTIN in Vercel once the registration is complete.": "Promenix चा स्वतःचा GSTIN. नोंदणी झाल्यावर Vercel मध्ये BILLING_SUPPLIER_GSTIN भरा.",
+  "Promenix's GSTIN is set but not valid for Maharashtra. Correct BILLING_SUPPLIER_GSTIN in Vercel.": "Promenix चा GSTIN भरला आहे, पण तो महाराष्ट्रासाठी वैध नाही. Vercel मध्ये BILLING_SUPPLIER_GSTIN दुरुस्त करा.",
+  "Promenix's registered address. Set BILLING_SUPPLIER_ADDRESS in Vercel.": "Promenix चा नोंदणीकृत पत्ता. Vercel मध्ये BILLING_SUPPLIER_ADDRESS भरा.",
+  "The SAC code. Ask your CA for it and save it in Prices and GST above.": "SAC code. तो CA कडून घ्या आणि वर किंमती आणि GST मध्ये जतन करा.",
+  "The office's address. Save it in Prices and GST above.": "Office चा पत्ता. तो वर किंमती आणि GST मध्ये जतन करा.",
+  "An invoice cannot be issued without it.": "याशिवाय invoice काढता येत नाही.",
+  "Office's address (printed on the invoice)": "Office चा पत्ता (invoice वर छापला जातो)",
+  "Write the office's full address.": "Office चा पूर्ण पत्ता लिहा.",
+  // opening a case from the bank's file: checks and failures
+  "The amount is zero": "रक्कम शून्य आहे",
+  "This date is in the future.": "ही तारीख पुढची आहे.",
+  "The application is dated after the sanction.": "अर्जाची तारीख कर्ज मंजुरीनंतरची आहे.",
+  "The NPA date is not after the sanction date.": "NPA ची तारीख मंजुरीच्या तारखेनंतरची नाही.",
+  "The outstanding is dated before the loan was sanctioned.": "थकबाकीची तारीख कर्ज मंजूर होण्याआधीची आहे.",
+  "The outstanding is more than five times the sanctioned amount. Check the digits.": "थकबाकी मंजूर रकमेच्या पाचपटीपेक्षा जास्त आहे. आकडे तपासा.",
+  "The outstanding is very small against the sanctioned amount. Check the digits.": "मंजूर रकमेच्या मानाने थकबाकी खूप कमी आहे. आकडे तपासा.",
+  "The guarantor has the same name as the borrower.": "जामीनदाराचे आणि कर्जदाराचे नाव एकच आहे.",
+  "This may be more than one guarantor. Put ; between the names.": "इथे एकापेक्षा जास्त जामीनदार असू शकतात. नावांमध्ये ; टाका.",
+  "Write one address for each guarantor, in the same order, with ; between them.": "प्रत्येक जामीनदाराचा पत्ता त्याच क्रमाने लिहा आणि मध्ये ; टाका.",
+  "Values that do not fit together — compare them with the file": "एकमेकांशी न जुळणारी माहिती, file शी ताडून पाहा",
+  "The branch in the file is not in your list": "File मधली शाखा तुमच्या यादीत नाही",
+  "Add it in Masters": "Masters मध्ये जोडा",
+  "then refresh this list": "मग ही यादी ताजी करा",
+  "The connection was lost. Try again.": "Connection तुटले. पुन्हा प्रयत्न करा.",
+  "The connection was lost. Look on the dashboard whether the case was opened before you try again.": "Connection तुटले. पुन्हा प्रयत्न करण्याआधी प्रकरण उघडले का ते dashboard वर पाहा.",
+  "Some pages could not be read. Compare the whole file before you open the case.": "काही पाने वाचता आली नाहीत. प्रकरण उघडण्याआधी पूर्ण file ताडून पाहा.",
+  "The AI found no loan details in this file.": "AI ला या file मध्ये कर्जाची माहिती सापडली नाही.",
+  "The case was opened, but this is left to do in it:": "प्रकरण उघडले, पण त्यात हे करायचे बाकी आहे:",
+  "The checked values could not be put into the case: apply them on the case page.": "तपासलेली माहिती प्रकरणात भरता आली नाही: ती प्रकरणाच्या पानावरून भरा.",
+  "The bank's file could not be moved into it: upload the file on the case page.": "बँकेची file त्यात ठेवता आली नाही: प्रकरणाच्या पानावर file अपलोड करा.",
+  "The values could not be saved: read the file again on the case page.": "माहिती जतन झाली नाही: प्रकरणाच्या पानावर file पुन्हा वाचा.",
 };
 
 export type T = (en: string) => string;
 
+// MR last: a term already settled there wins over a later file.
+const ALL: Record<string, string> = { ...MR_MESSAGES, ...MR_SCREENS, ...MR_CASE, ...MR };
+/** Own keys only: a label like "constructor" must not reach Object.prototype. */
+const marathi = (en: string): string | undefined => (Object.hasOwn(ALL, en) ? ALL[en] : undefined);
+
 export function translator(lang: Lang): T {
-  return lang === "mr" ? (en) => MR[en] ?? en : (en) => en;
+  return lang === "mr" ? (en) => marathi(en) ?? en : (en) => en;
+}
+
+/** For messages returned by server actions: whole text first, then the ones with a number or name in them. */
+export function messageTranslator(lang: Lang): T {
+  const t = translator(lang);
+  if (lang !== "mr") return t;
+  return (en) => {
+    const whole = marathi(en);
+    if (whole !== undefined) return whole;
+    for (const [re, mr] of MR_MESSAGE_PATTERNS) {
+      const m = re.exec(en);
+      if (m) return mr(m, t);
+    }
+    return en;
+  };
 }

@@ -56,9 +56,11 @@ export default async function NewCasePage() {
               const bank = one(b.banks as Rel<{ name: string; short_code: string }>);
               return {
                 id: b.id,
-                label: `${bank?.short_code ?? bank?.name ?? "Bank"} — ${b.branch_name}${b.ifsc ? ` (${b.ifsc})` : ""}`,
+                label: `${bank?.short_code ?? bank?.name ?? t("Bank")} — ${b.branch_name}${b.ifsc ? ` (${b.ifsc})` : ""}`,
                 ifsc: b.ifsc,
                 name: b.branch_name,
+                bank: bank?.name ?? null,
+                bankCode: bank?.short_code ?? null,
               };
             })}
             courts={(courts ?? []).map((c): CourtOption => ({ id: c.id, name: c.name, district: c.district, courtType: c.court_type as CourtOption["courtType"] }))}

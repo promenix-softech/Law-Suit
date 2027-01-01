@@ -182,6 +182,7 @@ fun LoginScreen(state: UiState, onSignIn: (String, String) -> Unit, onClearError
                     Text("Device lock · screenshots blocked · encrypted session", color = Palette.Muted, fontSize = 12.sp)
                 }
             }
+            PrivacyPolicyLink()
             Spacer(Modifier.height(32.dp))
         }
     }

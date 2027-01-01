@@ -1,7 +1,8 @@
+import { readFileSync } from "node:fs";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { PartyRole, SuitType } from "@civil-suits/templates";
 import { suitTypeOf } from "@civil-suits/templates";
-import type { CaseForBundle, Db, Job, Store } from "./jobs";
+import { JobError, type CaseForBundle, type Db, type Job, type Store } from "./jobs";
 import type { Batch, IntakeDb } from "./intake";
 
 const BUCKET = "case-files";
@@ -9,12 +10,25 @@ const BUCKET = "case-files";
 type Rel<T> = T | T[] | null;
 const one = <T>(v: Rel<T>): T | null => (Array.isArray(v) ? (v[0] ?? null) : v);
 
+/** The key from a mounted secret file (production) or the environment (development). */
+function serviceKey(): string | undefined {
+  const file = process.env.SUPABASE_SERVICE_ROLE_KEY_FILE;
+  return file ? readFileSync(file, "utf8").trim() : process.env.SUPABASE_SERVICE_ROLE_KEY;
+}
+
+/** A stalled connection must not hold a job for ever. Large enough for a 50 MB file on a slow line. */
+const REQUEST_TIMEOUT_MS = 180_000;
+const fetchWithTimeout: typeof fetch = (input, init) => {
+  const limit = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+  return fetch(input, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, limit]) : limit });
+};
+
 /** Service-role client. The key lives only on the worker host, never in the browser or the repo. */
 export function serviceClient(): SupabaseClient {
   const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) throw new Error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required");
-  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  const key = serviceKey();
+  if (!url || !key) throw new Error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY_FILE (or SUPABASE_SERVICE_ROLE_KEY) are required");
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: fetchWithTimeout } });
 }
 
 export function supabaseStore(sb: SupabaseClient): Store {
@@ -24,8 +38,8 @@ export function supabaseStore(sb: SupabaseClient): Store {
       if (error || !data) throw new Error("Could not read an input file");
       return Buffer.from(await data.arrayBuffer());
     },
-    async upload(path, body, contentType, bucket = BUCKET) {
-      const { error } = await sb.storage.from(bucket).upload(path, body, { contentType, upsert: false });
+    async upload(path, body, contentType, bucket = BUCKET, replace = false) {
+      const { error } = await sb.storage.from(bucket).upload(path, body, { contentType, upsert: replace });
       if (error) throw new Error("Could not store the output file");
     },
   };
@@ -42,14 +56,14 @@ export function supabaseDb(sb: SupabaseClient): Db {
       const { data: c, error } = await sb
         .from("cases")
         .select(
-          "case_no_internal, suit_type, is_commercial, courts(name, district), bank_branches(branch_name, banks(name)), parties(name, role, address, position), drafts(doc_kind, language, status, current_version, draft_versions(version, docx_path, pdf_path)), documents(id, storage_path)",
+          "case_no_internal, suit_type, is_commercial, courts(name, district), bank_branches(branch_name, banks(name)), parties(name, role, address, position, through_capacity, through_name), drafts(doc_kind, language, status, current_version, draft_versions(version, docx_path, pdf_path)), documents(id, storage_path)",
         )
         .eq("id", caseId)
         .single();
       if (error || !c) throw new Error("Case not found");
 
       const branch = one(c.bank_branches as Rel<{ branch_name: string; banks: Rel<{ name: string }> }>);
-      const parties = [...((c.parties ?? []) as { name: string; role: PartyRole; address: string | null; position: number }[])].sort(
+      const parties = [...((c.parties ?? []) as { name: string; role: PartyRole; address: string | null; position: number; through_capacity: string | null; through_name: string | null }[])].sort(
         (a, b) => a.position - b.position,
       );
       type DraftRow = {
@@ -76,8 +90,14 @@ export function supabaseDb(sb: SupabaseClient): Db {
           court,
           year: new Date().getUTCFullYear(),
           suitType: suitTypeOf(c as { suit_type: SuitType | null; is_commercial: boolean }),
+          commercial: !!c.is_commercial,
           bank: { name: one(branch?.banks ?? null)?.name ?? "the Bank", branch: branch?.branch_name ?? "" },
-          defendants: parties.map((p) => ({ name: p.name, role: p.role, address: p.address })),
+          defendants: parties.map((p) => ({
+            name: p.name,
+            role: p.role,
+            address: p.address,
+            ...(p.through_capacity && p.through_name ? { through: { capacity: p.through_capacity, name: p.through_name } } : {}),
+          })),
         },
         drafts,
         documents,
@@ -132,9 +152,30 @@ export async function claim(sb: SupabaseClient): Promise<Job | null> {
   return ((data as Job[] | null) ?? [])[0] ?? null;
 }
 
-export async function complete(sb: SupabaseClient, id: string, path: string, meta: Record<string, unknown>) {
-  const { error } = await sb.rpc("complete_doc_job", { job_id: id, out_path: path, meta });
+export async function complete(sb: SupabaseClient, job: Job, path: string, meta: Record<string, unknown>) {
+  const { error } = await sb.rpc("complete_doc_job", { job_id: job.id, out_path: path, meta, p_attempt: job.attempts ?? null });
   if (error) throw new Error(`complete failed: ${error.message}`);
+}
+
+/** Renews the lease; false when the job is no longer ours. Network trouble throws. */
+export async function heartbeat(sb: SupabaseClient, job: Job): Promise<boolean> {
+  const { data, error } = await sb.rpc("heartbeat_doc_job", { job_id: job.id, p_attempt: job.attempts ?? 0 });
+  if (error) throw new Error(`heartbeat failed: ${error.message}`);
+  return data === true;
+}
+
+export async function release(sb: SupabaseClient, job: Job) {
+  await sb.rpc("release_doc_job", { job_id: job.id, p_attempt: job.attempts ?? 0 });
+}
+
+export async function heartbeatBatch(sb: SupabaseClient, batch: ClaimedBatch): Promise<boolean> {
+  const { data, error } = await sb.rpc("heartbeat_batch", { p_batch: batch.id, p_attempt: batch.attempts });
+  if (error) throw new Error(`heartbeat failed: ${error.message}`);
+  return data === true;
+}
+
+export async function releaseBatch(sb: SupabaseClient, batch: ClaimedBatch) {
+  await sb.rpc("release_batch", { p_batch: batch.id, p_attempt: batch.attempts });
 }
 
 export function supabaseIntakeDb(sb: SupabaseClient): IntakeDb {
@@ -175,7 +216,7 @@ export function supabaseIntakeDb(sb: SupabaseClient): IntakeDb {
         .select("id")
         .single();
       // The office's scheme may refuse new cases (database trigger, SQLSTATE CS001): say so on the batch.
-      if (error?.code === "CS001") throw new Error(`The office's scheme refuses new cases (${error.message.replace(/^scheme: /, "")})`);
+      if (error?.code === "CS001") throw new JobError(`The office's scheme refuses new cases (${error.message.replace(/^scheme: /, "")})`);
       if (error || !data) throw new Error("Could not create case");
       // Record it at once, so a retry reuses this case instead of refusing the number.
       const { data: cur } = await sb.from("batches").select("created_cases").eq("id", batch.id).single();
@@ -213,23 +254,27 @@ export function supabaseIntakeDb(sb: SupabaseClient): IntakeDb {
   };
 }
 
-export async function claimBatch(sb: SupabaseClient): Promise<(Batch & { attempts: number }) | null> {
+export type ClaimedBatch = Batch & { attempts: number };
+
+export async function claimBatch(sb: SupabaseClient): Promise<ClaimedBatch | null> {
   const { data, error } = await sb.rpc("claim_batch");
   if (error) throw new Error(`claim_batch failed: ${error.message}`);
-  return ((data as (Batch & { attempts: number })[] | null) ?? [])[0] ?? null;
+  return ((data as ClaimedBatch[] | null) ?? [])[0] ?? null;
 }
 
-/** Back to the queue for another attempt, or failed after the third. */
-export async function failBatch(sb: SupabaseClient, batch: Batch & { attempts: number }, message: string) {
-  const retry = batch.attempts < 3;
+/** Back to the queue for another attempt, or failed after the third (at once when a retry cannot help). */
+export async function failBatch(sb: SupabaseClient, batch: ClaimedBatch, message: string, mayRetry = true) {
+  const retry = mayRetry && batch.attempts < 3;
   await sb
     .from("batches")
     .update({
       status: retry ? (batch.status === "splitting" ? "uploaded" : "applying") : "failed",
-      locked_at: null,
+      // claim_batch takes a batch whose lock is 30 minutes old: the next try comes in 1, then 4 minutes.
+      locked_at: retry ? new Date(Date.now() - (30 - batch.attempts ** 2) * 60_000).toISOString() : null,
       error: message.slice(0, 300),
     })
-    .eq("id", batch.id);
+    .eq("id", batch.id)
+    .eq("attempts", batch.attempts);
 }
 
 /** Bulk-intake originals hold many borrowers' files; removed 7 days after the batch closes. */
@@ -297,6 +342,7 @@ export async function expireExports(sb: SupabaseClient, days = Number(process.en
   return removed;
 }
 
-export async function fail(sb: SupabaseClient, id: string, err: string) {
-  await sb.rpc("fail_doc_job", { job_id: id, err });
+export async function fail(sb: SupabaseClient, job: Job, err: string, retry = true) {
+  const { error } = await sb.rpc("fail_doc_job", { job_id: job.id, err, p_attempt: job.attempts ?? null, p_retry: retry });
+  if (error) throw new Error(`fail failed: ${error.message}`);
 }

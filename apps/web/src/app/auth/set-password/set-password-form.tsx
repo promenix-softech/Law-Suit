@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { EmailOtpType } from "@supabase/supabase-js";
+import { useT } from "@/components/lang-provider";
 import { createClient } from "@/lib/supabase/client";
 
 const MIN = 10;
@@ -18,6 +19,7 @@ type Phase = "checking" | "confirm" | "ready" | "invalid" | "saving" | "done";
  * email before the person does, and a one-time link they open is spent.
  */
 export function SetPasswordForm() {
+  const { t } = useT();
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>("checking");
   const [error, setError] = useState<string | null>(null);
@@ -70,7 +72,7 @@ export function SetPasswordForm() {
   }
 
   async function save() {
-    if (password.length < MIN) return setError(`Use at least ${MIN} characters.`);
+    if (password.length < MIN) return setError(t("Use at least {n} characters.").replace("{n}", String(MIN)));
     if (password !== confirm) return setError("The two passwords do not match.");
     setError(null);
     setPhase("saving");
@@ -86,26 +88,27 @@ export function SetPasswordForm() {
     router.replace("/dashboard");
   }
 
-  if (phase === "checking") return <p className="muted mt-6 text-sm">Checking your link…</p>;
+  if (phase === "checking") return <p className="muted mt-6 text-sm">{t("Checking your link…")}</p>;
   if (phase === "confirm")
     return (
       <div className="mt-6 space-y-3">
-        <p className="muted text-sm">Press the button to continue. (The link works once, and only when you press it.)</p>
+        <p className="muted text-sm">{t("Press the button to continue. (The link works once, and only when you press it.)")}</p>
         <button type="button" className="btn btn-primary w-full py-3" onClick={() => void openLink()}>
-          Continue to set my password
+          {t("Continue to set my password")}
         </button>
       </div>
     );
   if (phase === "invalid")
     return (
       <div className="mt-6 space-y-3">
-        <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+        <p className="text-sm text-red-600 dark:text-red-400">{error && t(error)}</p>
         <a href="/login" className="btn w-full">
-          Go to sign in
+          {t("Go to sign in")}
         </a>
       </div>
     );
 
+  const [before, after] = t("Setting the password for {email}.").split("{email}");
   return (
     <form
       className="mt-8 space-y-4"
@@ -116,7 +119,9 @@ export function SetPasswordForm() {
     >
       {/* A link can carry someone else's session: show whose password this is. */}
       <p className="rounded-xl bg-violet-500/10 px-3 py-2 text-sm">
-        Setting the password for <span className="font-semibold">{email ?? "this account"}</span>.{" "}
+        {before}
+        <span className="font-semibold">{email ?? t("this account")}</span>
+        {after}{" "}
         <button
           type="button"
           className="underline"
@@ -125,21 +130,21 @@ export function SetPasswordForm() {
             window.location.replace("/login");
           }}
         >
-          Not you? Sign out
+          {t("Not you? Sign out")}
         </button>
       </p>
       <label className="block">
-        <span className="label">New password</span>
+        <span className="label">{t("New password")}</span>
         <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={MIN} autoComplete="new-password" className="input-glass mt-2" />
       </label>
       <label className="block">
-        <span className="label">Type it again</span>
+        <span className="label">{t("Type it again")}</span>
         <input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required minLength={MIN} autoComplete="new-password" className="input-glass mt-2" />
       </label>
-      <p className="muted text-xs">At least {MIN} characters. Only you will know it.</p>
-      {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      <p className="muted text-xs">{t("At least {n} characters. Only you will know it.").replace("{n}", String(MIN))}</p>
+      {error && <p className="text-sm text-red-600 dark:text-red-400">{error && t(error)}</p>}
       <button disabled={phase === "saving" || phase === "done"} className="btn btn-primary w-full py-3">
-        {phase === "saving" ? "Saving…" : phase === "done" ? "Opening your dashboard…" : "Save password and continue"}
+        {t(phase === "saving" ? "Saving…" : phase === "done" ? "Opening your dashboard…" : "Save password and continue")}
       </button>
     </form>
   );

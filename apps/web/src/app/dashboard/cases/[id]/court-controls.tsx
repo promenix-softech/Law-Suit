@@ -13,19 +13,21 @@ import {
   type HearingPurpose,
   type HearingRow,
 } from "@civil-suits/domain";
+import { useT } from "@/components/lang-provider";
 import { translator, type Lang, type T } from "@/lib/i18n";
+import { fmtDate } from "@/lib/ui";
 import type { ActionResult } from "./actions";
 import { addHearing, addLimitationEvent, disposeCase, recordHearing, removeHearing, removeLimitationEvent } from "./court-actions";
 
-const fmt = (iso: string) =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", { timeZone: "UTC", day: "2-digit", month: "short", year: "numeric" });
+const fmt = (iso: string, lang: Lang) => fmtDate(`${iso}T00:00:00Z`, lang);
 
 function Status({ result }: { result: ActionResult | null }) {
+  const { tm } = useT();
   if (!result) return null;
   return result.ok ? (
-    <p className="fade-up text-sm text-emerald-700 dark:text-emerald-300">✓ {result.message}</p>
+    <p className="fade-up text-sm text-emerald-700 dark:text-emerald-300">✓ {tm(result.message)}</p>
   ) : (
-    <p className="fade-up text-sm text-red-600 dark:text-red-400">{result.error}</p>
+    <p className="fade-up text-sm text-red-600 dark:text-red-400">{tm(result.error)}</p>
   );
 }
 
@@ -77,7 +79,7 @@ function WriteUp({ v, row, lang }: { v: HearingView; row: HearingRow; lang: Lang
   return (
     <li className="rounded-2xl bg-amber-500/10 p-4 ring-1 ring-amber-400/40">
       <p className="font-semibold">
-        {fmt(row.date)} · {t(HEARING_PURPOSE_LABEL[row.purpose])}
+        {fmt(row.date, lang)} · {t(HEARING_PURPOSE_LABEL[row.purpose])}
       </p>
       <p className="muted text-sm">{t("This date has passed. Write what happened.")}</p>
       {v.canEdit && (
@@ -137,7 +139,7 @@ export function HearingsPanel({ v, lang }: { v: HearingView; lang: Lang }) {
       {v.disposal && (
         <div className="rounded-2xl bg-emerald-500/10 p-4 ring-1 ring-emerald-400/40">
           <p className="font-semibold">
-            {t("Disposed")} · {t(DISPOSAL_LABEL[v.disposal.result])} · {fmt(v.disposal.on)}
+            {t("Disposed")} · {t(DISPOSAL_LABEL[v.disposal.result])} · {fmt(v.disposal.on, lang)}
           </p>
           {v.disposal.note && <p className="muted text-sm">{v.disposal.note}</p>}
         </div>
@@ -147,7 +149,7 @@ export function HearingsPanel({ v, lang }: { v: HearingView; lang: Lang }) {
         <div className="flex flex-wrap items-center gap-4 rounded-2xl bg-violet-500/10 p-4 ring-1 ring-violet-400/40">
           <div className="min-w-0 flex-1">
             <p className="label">{t("Next date")}</p>
-            <p className="text-xl font-semibold">{fmt(diary.next.date)}</p>
+            <p className="text-xl font-semibold">{fmt(diary.next.date, lang)}</p>
             <p className="muted text-sm">{t(HEARING_PURPOSE_LABEL[diary.next.purpose])}</p>
           </div>
           <span className={`pill ${left != null && left <= 1 ? "pill-red" : left != null && left <= 7 ? "pill-amber" : "pill-neutral"}`}>
@@ -204,7 +206,7 @@ export function HearingsPanel({ v, lang }: { v: HearingView; lang: Lang }) {
           <ol className="mt-2 space-y-2 border-l border-current/10 pl-4">
             {diary.past.map((row) => (
               <li key={row.id} className="text-sm">
-                <span className="font-medium">{fmt(row.date)}</span>
+                <span className="font-medium">{fmt(row.date, lang)}</span>
                 <span className="muted"> · {t(HEARING_PURPOSE_LABEL[row.purpose])}</span>
                 <p className="whitespace-pre-wrap">{row.outcome}</p>
               </li>
@@ -277,7 +279,7 @@ export function LimitationPanel({ v, lang }: { v: LimitationView; lang: Lang }) 
         <div className="flex flex-wrap items-center gap-3">
           <div>
             <p className="label">{t("File the suit before")}</p>
-            <p className="text-xl font-semibold">{fmt(v.due)}</p>
+            <p className="text-xl font-semibold">{fmt(v.due, lang)}</p>
           </div>
           {v.daysLeft != null && (
             <span className={`pill ${v.daysLeft <= 30 ? "pill-red" : v.daysLeft <= 180 ? "pill-amber" : "pill-green"}`}>
@@ -297,7 +299,7 @@ export function LimitationPanel({ v, lang }: { v: LimitationView; lang: Lang }) 
           {v.events.map((e) => (
             <li key={e.id} className="flex flex-wrap items-center gap-2">
               <span className={`pill ${e.late ? "pill-red" : "pill-neutral"}`}>{t(KIND_LABEL[e.kind])}</span>
-              <span className="font-medium">{fmt(e.on)}</span>
+              <span className="font-medium">{fmt(e.on, lang)}</span>
               {e.note && <span className="muted">{e.note}</span>}
               {e.late && <span className="text-red-600 dark:text-red-400">{t("after the period had run out — does not extend it")}</span>}
               {v.canEdit && (

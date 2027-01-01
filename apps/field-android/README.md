@@ -22,10 +22,19 @@ JPEG, which also drops EXIF data such as GPS location. Uploaded to `case-files` 
 
 ## Build
 
+- Version: `version.properties` (the one place). Compiles against and targets Android 16 (API 36).
+- On a computer: `docs/play-store/build-on-laptop.md` (Gradle wrapper included).
+- Google Play upload: `bundleRelease`. It needs a signing key kept outside the repository
+  (`FIELD_KEYSTORE_PROPERTIES`, see `apps/play-release.gradle.kts`) and stops with a clear message
+  without one; it never falls back to the debug key.
+- Build options (`-P`): `fieldPrivacyPolicyUrl=https://...` shows the privacy policy link (needed for
+  Play); `fieldAllowScreenshots=true` lets a **debug** build be captured for store screenshots.
+
 `.github/workflows/field-android.yml` builds a minified release APK on pushes to `main` or the
-development branch that touch this folder, and publishes it as a prerelease `field-android-<run>`.
-For a stable signature add repository secrets `FIELD_KEYSTORE_B64`, `FIELD_KEYSTORE_PASSWORD`,
-`FIELD_KEY_ALIAS`, `FIELD_KEY_PASSWORD`; without them the APK is signed with a throwaway debug key.
+development branch that touch this folder, and publishes it as a prerelease `field-android-<run>`
+(version `1.0.<run>`). For a stable signature add repository secrets `FIELD_KEYSTORE_B64`,
+`FIELD_KEYSTORE_PASSWORD`, `FIELD_KEY_ALIAS`, `FIELD_KEY_PASSWORD`; without them that demo APK is
+signed with a throwaway debug key.
 
 ## Security
 

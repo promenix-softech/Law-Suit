@@ -83,7 +83,7 @@ export async function saveParticulars(input: ParticularsForm): Promise<ActionRes
   if (!supabase) return { ok: false, error: "Database is not configured." };
   const { data: c } = await supabase
     .from("cases")
-    .select("id, status, suit_type, urgent_interim_relief, loans(id, outstanding_paise), parties(id)")
+    .select("id, status, suit_type, suit_route, urgent_interim_relief, loans(id, outstanding_paise), parties(id)")
     .eq("id", v.caseId)
     .single();
   if (!c) return { ok: false, error: "Case not found." };
@@ -119,7 +119,7 @@ export async function saveParticulars(input: ParticularsForm): Promise<ActionRes
   const check = commercialCheck({ specifiedValuePaise: claim.totalPaise, lenderIsBank: true, urgentInterimRelief: c.urgent_interim_relief });
   const config = await loadOfficeConfig(supabase);
   if (!config) return { ok: false, error: OFFICE_CONFIG_ERROR };
-  const route = suitRoute(check, config.settings.forum, c.suit_type);
+  const route = suitRoute(check, config.settings.forum, c.suit_type, c.suit_route);
   const { data: updated, error } = await supabase
     .from("cases")
     .update({

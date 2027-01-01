@@ -9,7 +9,7 @@ import { encodeField } from "@/lib/extract/stored";
 import { extractionSchema, FIELD_BY_KEY, FIELDS, normalise } from "@/lib/extract/fields";
 import { intakeFields, needsOwnTick, type IntakeField } from "@/lib/extract/intake";
 import { CaseHeader, insertCase } from "@/lib/new-case";
-import { EXTRACT_COST_PAISE_PER_PAGE, jobExtraction, jobStatus, ocrErrorMessage, startExtract } from "@/lib/ocr/sarvam";
+import { EXTRACT_COST_PAISE_PER_PAGE, isTransient, jobExtraction, jobStatus, ocrErrorMessage, startExtract } from "@/lib/ocr/sarvam";
 import { createClient } from "@/lib/supabase/server";
 import { isUploadName, uploadName } from "@/lib/upload-name";
 import { applyVerifiedFields } from "../[id]/extract-actions";
@@ -93,8 +93,9 @@ function isOwnIntakePath(path: string, me: Me): boolean {
 
 export type IntakeResult =
   | { ok: true; intakeId: string; done: false }
-  | { ok: true; intakeId: string; done: true; fields: IntakeField[]; pages: number | null; failed?: string }
-  | { ok: false; error: string };
+  | { ok: true; intakeId: string; done: true; fields: IntakeField[]; pages: number | null; failed?: string; warning?: string }
+  /** `retry`: the reading still stands, only this look at it failed; ask again. */
+  | { ok: false; error: string; retry?: boolean };
 
 /** Step 1: the file is already in the admin's intake area; the AI starts reading it. */
 export async function startIntake(path: string): Promise<IntakeResult> {
@@ -148,6 +149,8 @@ export async function readIntake(intakeId: string): Promise<IntakeResult> {
   const empty = () => intakeFields({}, {});
   if (intake.status === "failed") return { ok: true, intakeId, done: true, fields: empty(), pages: intake.pages, failed: "The AI could not read this file." };
 
+  let pages = intake.pages as number | null;
+  let warning: string | undefined;
   try {
     if (intake.status === "reading") {
       const st = await jobStatus(jobId);
@@ -156,12 +159,17 @@ export async function readIntake(intakeId: string): Promise<IntakeResult> {
         await supabase.from("case_intakes").update({ status: "failed", pages: st.pagesSucceeded ?? 0 }).eq("id", intakeId);
         return { ok: true, intakeId, done: true, fields: empty(), pages: null, failed: "The AI could not read this file." };
       }
-      await supabase.from("case_intakes").update({ status: "read", pages: st.pagesSucceeded ?? st.pagesTotal ?? 0 }).eq("id", intakeId);
+      pages = st.pagesSucceeded ?? st.pagesTotal ?? 0;
+      if (st.status === "partially_completed") warning = "Some pages could not be read. Compare the whole file before you open the case.";
     }
+    // Marked as read only once the values are here, so a failure in between is simply asked again.
     const { result, annotations } = await jobExtraction(jobId);
-    return { ok: true, intakeId, done: true, fields: intakeFields(result, annotations), pages: intake.pages };
+    if (intake.status === "reading") await supabase.from("case_intakes").update({ status: "read", pages }).eq("id", intakeId);
+    const fields = intakeFields(result, annotations);
+    if (!fields.some((f) => f.asRead)) return { ok: true, intakeId, done: true, fields, pages, failed: "The AI found no loan details in this file." };
+    return { ok: true, intakeId, done: true, fields, pages, ...(warning ? { warning } : {}) };
   } catch (e) {
-    return { ok: false, error: ocrErrorMessage(e) };
+    return { ok: false, error: ocrErrorMessage(e), retry: isTransient(e) };
   }
 }
 
@@ -207,7 +215,24 @@ const OpenInput = z.object({
 
 export type OpenResult =
   | { ok: true; caseId: string; message: string }
-  | { ok: false; error: string; fieldErrors?: Record<string, string>; caseId?: string };
+  | { ok: false; error: string; fieldErrors?: Record<string, string>; caseId?: string; problems?: string[] };
+
+/** Copies the bank's file into the case's scans under a new generated name; the document's id, or null. */
+async function moveIntoCase(supabase: Supabase, me: Me, caseId: string, from: string, pages: number): Promise<string | null> {
+  const { data: blob } = await supabase.storage.from(BUCKET).download(from);
+  if (!blob) return null;
+  const type = MIME[from.split(".").pop()!]!;
+  const scanPath = `${me.orgId}/${caseId}/scans/${uploadName(type)}`;
+  const up = await supabase.storage.from("case-files").upload(scanPath, blob, { contentType: type });
+  if (up.error) return null;
+  const sha256 = createHash("sha256").update(Buffer.from(await blob.arrayBuffer())).digest("hex");
+  const { data: doc, error } = await supabase
+    .from("documents")
+    .insert({ org_id: me.orgId, case_id: caseId, storage_path: scanPath, sha256, doc_type: "scan", page_count: pages || null })
+    .select("id")
+    .single();
+  return error || !doc ? null : (doc.id as string);
+}
 
 /**
  * Step 3: the reviewed values open the case. Ticked values are stored as verified by this admin
@@ -239,7 +264,7 @@ export async function openCaseFromIntake(input: z.input<typeof OpenInput>): Prom
     const def = FIELD_BY_KEY.get(f.key)!;
     const n = normalise(def.kind, raw);
     if (!n.ok && f.checked) fieldErrors[f.key] = `${def.label}: ${n.reason.toLowerCase()}.`;
-    if (n.ok && def.maxLength && n.stored.length > def.maxLength) fieldErrors[f.key] = `${def.label}: shorten to ${def.maxLength} characters.`;
+    if (n.ok && f.checked && def.maxLength && n.stored.length > def.maxLength) fieldErrors[f.key] = `${def.label}: shorten to ${def.maxLength} characters.`;
     values.set(f.key, { raw, stored: n.ok ? n.stored : null, reason: n.ok ? null : n.reason, checked: f.checked && n.ok });
   }
   const borrower = values.get("borrower_name");
@@ -269,19 +294,8 @@ export async function openCaseFromIntake(input: z.input<typeof OpenInput>): Prom
     return { ok: false, error: made.error };
   }
   const caseId = made.caseId;
-  const partial = (what: string): OpenResult => ({
-    ok: false,
-    caseId,
-    error: `The case was opened, but ${what}. Open the case and upload the file there.`,
-  });
-
-  // The file moves into the case's scans, under a new generated name.
-  const { data: blob } = await supabase.storage.from(BUCKET).download(intake.storage_path);
-  if (!blob) return partial("the bank's file could not be moved into it");
-  const ext = intake.storage_path.split(".").pop()!;
-  const scanPath = `${me.orgId}/${caseId}/scans/${uploadName(MIME[ext]!)}`;
-  const up = await supabase.storage.from("case-files").upload(scanPath, blob, { contentType: MIME[ext]! });
-  if (up.error) return partial("the bank's file could not be moved into it");
+  // From here the case exists. Whatever fails below, the values the admin checked are kept.
+  const problems: string[] = [];
   // Pages billed come from the provider, not from the row (which the browser could write).
   const jobId = openJob(intake.provider_job_id);
   let pages = 0;
@@ -290,13 +304,8 @@ export async function openCaseFromIntake(input: z.input<typeof OpenInput>): Prom
   } catch {
     pages = 0;
   }
-  const sha256 = createHash("sha256").update(Buffer.from(await blob.arrayBuffer())).digest("hex");
-  const { data: doc, error: docErr } = await supabase
-    .from("documents")
-    .insert({ org_id: me.orgId, case_id: caseId, storage_path: scanPath, sha256, doc_type: "scan", page_count: pages || null })
-    .select("id")
-    .single();
-  if (docErr || !doc) return partial("the bank's file could not be recorded in it");
+  const docId = await moveIntoCase(supabase, me, caseId, intake.storage_path, pages);
+  if (!docId) problems.push("The bank's file could not be moved into it: upload the file on the case page.");
 
   const now = new Date().toISOString();
   const rows = [...values].map(([key, v]) => ({
@@ -305,14 +314,14 @@ export async function openCaseFromIntake(input: z.input<typeof OpenInput>): Prom
     field_key: key,
     value_enc: encodeField({ raw: v.raw, stored: v.stored, reason: v.reason }),
     confidence: null,
-    document_id: doc.id,
+    document_id: docId,
     verified_by: v.checked ? me.userId : null,
     verified_at: v.checked ? now : null,
     verified_method: v.checked ? (needsOwnTick(FIELD_BY_KEY.get(key)!.kind) ? "single" : "bulk") : null,
   }));
   if (rows.length) {
     const { error } = await supabase.from("extracted_fields").upsert(rows, { onConflict: "case_id,field_key" });
-    if (error) return partial("the values could not be saved");
+    if (error) problems.push("The values could not be saved: read the file again on the case page.");
   }
 
   if (pages) {
@@ -329,7 +338,7 @@ export async function openCaseFromIntake(input: z.input<typeof OpenInput>): Prom
   // The case now has its file: docs uploaded, then values under review (as on the case page).
   const { data: c } = await supabase.from("cases").select("status").eq("id", caseId).single();
   let status = c?.status as CaseStatus | undefined;
-  for (const to of ["docs_uploaded", "extraction_review"] as CaseStatus[]) {
+  for (const to of (docId ? ["docs_uploaded", "extraction_review"] : []) as CaseStatus[]) {
     if (status && canTransition(status, to)) {
       const { error } = await supabase.from("cases").update({ status: to }).eq("id", caseId);
       if (!error) status = to;
@@ -337,19 +346,21 @@ export async function openCaseFromIntake(input: z.input<typeof OpenInput>): Prom
   }
 
   const applied = [...values.values()].some((v) => v.checked) ? await applyVerifiedFields(caseId) : null;
+  if (applied && !applied.ok) problems.push("The checked values could not be put into the case: apply them on the case page.");
 
   // The intake is "used" once its file is gone; if the delete fails, the intake stays claimed (no
   // second case can come from it) and the leftover sweeps delete the file within a day.
-  const { error: rmErr } = await supabase.storage.from(BUCKET).remove([intake.storage_path]);
-  if (!rmErr) await supabase.from("case_intakes").update({ status: "used", case_id: caseId }).eq("id", intakeId);
+  const { error: rmErr } = docId ? await supabase.storage.from(BUCKET).remove([intake.storage_path]) : { error: null };
+  if (docId && !rmErr) await supabase.from("case_intakes").update({ status: "used", case_id: caseId }).eq("id", intakeId);
 
   revalidatePath("/dashboard");
+  if (problems.length) return { ok: false, caseId, error: "The case was opened, but this is left to do in it:", problems };
   const left = [...values.values()].filter((v) => !v.checked).length;
   return {
     ok: true,
     caseId,
     message:
-      (applied && !applied.ok ? `Case opened. ${applied.error} ` : "Case opened. ") +
+      "Case opened. " +
       (left ? `${left} value(s) left for the drafter to verify on the case page.` : "Every value was checked."),
   };
 }
