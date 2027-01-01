@@ -242,7 +242,12 @@ export const MR_MESSAGES: Record<string, string> = {
   "Conversion did not produce PDF/A-2": "PDF/A-2 तयार झाली नाही",
   "The bundle needs the approved plaint": "संचासाठी मंजूर वादपत्र हवे",
   "The bundle needs the approved list of documents": "संचासाठी मंजूर कागदपत्रांची यादी हवी",
+  "Invalid case path": "प्रकरणाचा फाईल-मार्ग बरोबर नाही",
   "Annexure is not a document of this case": "जोडपत्र या प्रकरणातील कागदपत्र नाही",
+  "Add the defendants to the case first; the index page names them": "आधी प्रकरणात प्रतिवादी जोडा; अनुक्रमणिकेत त्यांची नावे येतात",
+  "The scan is password-protected; upload a copy that opens without a password": "स्कॅनला पासवर्ड आहे; पासवर्डशिवाय उघडणारी प्रत अपलोड करा",
+  "The document server stopped while working on this. Please try again.": "काम चालू असताना कागदपत्रांचा server बंद पडला. पुन्हा प्रयत्न करा.",
+  "The document server stopped while working on this. Please upload the scan again.": "काम चालू असताना कागदपत्रांचा server बंद पडला. स्कॅन पुन्हा अपलोड करा.",
 
   // filing
   "This step is not next for this case.": "या प्रकरणाची ही पुढची पायरी नाही.",
@@ -339,6 +344,9 @@ export const MR_MESSAGE_PATTERNS: [RegExp, (m: RegExpExecArray, t: T) => string]
   [/^The scan has (\d+) pages; the limit is (\d+)$/, (m) => `स्कॅनमध्ये ${m[1]} पाने आहेत; मर्यादा ${m[2]} आहे`],
   [/^Group (\d+) is larger than 25 MB; split it into smaller groups$/, (m) => `गट ${m[1]} 25 MB पेक्षा मोठा आहे; त्याचे लहान गट करा`],
   [/^Annexure (.+) has more than (\d+) pages$/, (m) => `जोडपत्र ${m[1]} मध्ये ${m[2]} पेक्षा जास्त पाने आहेत`],
+  [/^Annexure (.+) is password-protected; upload a copy that opens without a password$/, (m) => `जोडपत्र ${m[1]} ला पासवर्ड आहे; पासवर्डशिवाय उघडणारी प्रत अपलोड करा`],
+  [/^Annexure (.+) could not be read; the file may be damaged$/, (m) => `जोडपत्र ${m[1]} वाचता आले नाही; फाईल खराब असू शकते`],
+  [/^The bundle has more than (\d+) pages; file some annexures separately$/, (m) => `संचात ${m[1]} पेक्षा जास्त पाने आहेत; काही जोडपत्रे वेगळी दाखल करा`],
   [/^Bundle not fit to file: (.*)$/, (m) => `संच दाखल करण्यायोग्य नाही: ${m[1]}`],
   [/^Facility (\d+): application date is not a date\.$/, (m) => `कर्ज ${m[1]}: अर्जाची तारीख बरोबर नाही.`],
   [/^Facility (\d+): tenure must be 1–600 months\.$/, (m) => `कर्ज ${m[1]}: मुदत 1 ते 600 महिने हवी.`],
