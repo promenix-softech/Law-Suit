@@ -52,6 +52,11 @@ describe("caseKey", () => {
     expect(sameAccount(normaliseAccount("DEMO0040033"), normaliseAccount("DEMO00040033"))).toBe(true);
     expect(sameAccount(normaliseAccount("DEMO0040033"), normaliseAccount("DEMO0040134"))).toBe(false);
   });
+  it("forgives letters mangled by the Marathi model, but never joins two plain numbers", () => {
+    // Real reading with OCR_LANGS=eng+mar: "DEMO0040021" came back as "2800040021".
+    expect(sameAccount(normaliseAccount("DEMQ0040021"), normaliseAccount("2800040021"))).toBe(true);
+    expect(sameAccount("30412345678", "41512345678")).toBe(false);
+  });
 });
 
 describe("groupPages", () => {
@@ -77,5 +82,33 @@ describe("groupPages", () => {
   });
   it("uses the borrower name when no account is printed", () => {
     expect(groupPages([k(1, "DEMO0040033", "Ramesh Demo Patil"), k(2, "DEMO0040021"), k(3, null, "Ramesh Demo Patil")])).toEqual([1, 2, 1]);
+  });
+});
+
+// OCR output (eng+mar) of docs/demo-kit: the layouts real bank files have.
+describe("bank file layouts", () => {
+  it("reads the account number and name from a table", () => {
+    const t = "STATEMENT\n\nOF ACCOUNT\n\nName\n\nRohit Demo Joshi\n\nLoan account no.\n\nDEMO40217731\n\nFacility\n30/06/2025 | Account classified NPA (interest not applied";
+    expect(caseKey(t)).toEqual({ account: normaliseAccount("DEMO40217731"), borrower: "Rohit Demo Joshi" });
+    expect(classifyPage(t).class).toBe("account_statement");
+  });
+  it("does not take words for a number", () => {
+    for (const t of ["CLASSIFICATION OF ACCOUNT AS NON-PERFORMING ASSET", "31/03/2025 | Account classified NPA (interest", "regularise the account immediately, failing"]) {
+      expect(caseKey(t).account).toBeNull();
+    }
+    expect(caseKey("CLASSIFICATION OF ACCOUNT AS NON-PERFORMING ASSET\nRe: Vehicle Loan account no. DEMO40388902\n— sanctioned").account).toBe(
+      normaliseAccount("DEMO40388902"),
+    );
+  });
+  it("reads a number printed in groups, and stops at the words after it", () => {
+    expect(caseKey("your Loan A/c No. 3041 2345 678 dated").account).toBe("30412345678");
+  });
+  it("takes the addressee, never the bank's side", () => {
+    expect(caseKey("To,\nGanesh Fake Wagh\nHouse 21").borrower).toBe("Ganesh Fake Wagh");
+    expect(caseKey("To,\nThe Branch Manager\nState Bank of India").borrower).toBeNull();
+    expect(caseKey("For State Bank of India\nBorrower\nBranch Manager").borrower).toBeNull();
+  });
+  it("sees a heading broken over two lines", () => {
+    expect(classifyPage("DEED\nOF GUARANTEE\nI hereby guarantee").class).toBe("guarantee");
   });
 });

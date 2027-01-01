@@ -1,10 +1,9 @@
 import { createHash } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { scanForInjection, stripInvisible } from "@civil-suits/domain";
 import { caseKey, classifyPage, groupPages, type PageClass } from "./classify";
 import { JobError, type Store } from "./jobs";
-import { extractPages, ocrScan, pageCount, pageText, withTempDir } from "./tools";
+import { extractPages, needsPassword, ocrScan, pageCount, pageText, readOutput, withTempDir, writeInput } from "./tools";
 import { pathInCase } from "./bundle";
 
 /** Bulk intake: one upload holding many loan files (see migration 20261022000000_batches). */
@@ -66,7 +65,8 @@ async function original(batch: Batch, store: Store, dir: string): Promise<string
   if (sha256(body) !== batch.sha256) throw new JobError("The stored scan does not match the upload checksum");
   if (body.subarray(0, 5).toString("latin1") !== "%PDF-") throw new JobError("The upload is not a PDF");
   const src = join(dir, "batch.pdf");
-  await writeFile(src, body);
+  await writeInput(src, body);
+  if (await needsPassword(src)) throw new JobError("The scan is password-protected; upload a copy that opens without a password");
   const n = await pageCount(src);
   if (n > MAX_BATCH_PAGES) throw new JobError(`The scan has ${n} pages; the limit is ${MAX_BATCH_PAGES}`);
   return src;
@@ -134,7 +134,7 @@ export async function applyBatch(batch: Batch, store: Store, db: IntakeDb): Prom
         const existing = await db.caseByNumber(batch.org_id, String(g.case_no));
         if (existing && existing !== mine) throw new JobError(`Case number ${g.case_no} was taken after the split was confirmed`);
       }
-      const body = await readFile(await extractPages(src, g.pages, join(dir, `g${i + 1}.pdf`)));
+      const body = await readOutput(await extractPages(src, g.pages, join(dir, `g${i + 1}.pdf`)));
       if (body.length > MAX_CASE_FILE_BYTES) throw new JobError(`Group ${i + 1} is larger than 25 MB; split it into smaller groups`);
       prepared.push({ i, g, body });
     }

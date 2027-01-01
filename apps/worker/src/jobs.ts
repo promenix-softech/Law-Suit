@@ -1,4 +1,3 @@
-import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { strToU8, zipSync } from "fflate";
 import { buildBundleIndex, courtTitle, type CaptionInput } from "@civil-suits/templates";
@@ -9,13 +8,14 @@ import {
   DRAFT_ORDER,
   DRAFT_TITLE,
   exhibitMark,
+  MAX_DOC_BYTES,
   orderParts,
   planPages,
   type BundleDraftKind,
   type BundlePart,
   pathInCase,
 } from "./bundle";
-import { docxToPdfA, inspect, mergePdfA, ocrScan, pageCount, withTempDir } from "./tools";
+import { docxToPdfA, inspect, isEncrypted, mergePdfA, needsPassword, ocrScan, pageCount, readOutput, ToolError, unrestricted, withTempDir, writeInput } from "./tools";
 
 export interface Job {
   id: string;
@@ -23,6 +23,8 @@ export interface Job {
   case_id: string;
   kind: "draft_pdf" | "efiling_bundle" | "case_export";
   payload: Record<string, unknown>;
+  /** Which attempt this is; the worker's lease on the job. */
+  attempts?: number;
 }
 
 export interface CaseExport {
@@ -50,7 +52,8 @@ export type Bucket = "case-files" | "case-exports" | "case-batches";
 
 export interface Store {
   download(path: string, bucket?: Bucket): Promise<Buffer>;
-  upload(path: string, body: Buffer, contentType: string, bucket?: Bucket): Promise<void>;
+  /** `replace`: the worker's own output of an earlier attempt may be there already. */
+  upload(path: string, body: Buffer, contentType: string, bucket?: Bucket, replace?: boolean): Promise<void>;
 }
 
 export interface Db {
@@ -70,9 +73,20 @@ const PDF = "application/pdf";
 /** Per input file; a 25 MB filing limit leaves room for OCR growth but not for bombs. */
 export const MAX_INPUT_BYTES = 40 * 1024 * 1024;
 export const MAX_ANNEXURE_PAGES = 300;
+export const MAX_BUNDLE_PAGES = 1000;
+/** Scans are brought down step by step when the bundle is over the registry's 25 MB. */
+const SMALLER_DPI = [200, 150];
 
 /** Job failure with a message that is safe to store and show (no names, paths or tool output). */
-export class JobError extends Error {}
+export class JobError extends Error {
+  /** `retry`: the same job may succeed later; by default a person has to change something first. */
+  constructor(
+    message: string,
+    readonly retry = false,
+  ) {
+    super(message);
+  }
+}
 
 /**
  * The worker reads with the service role, which bypasses storage RLS, so it re-checks every
@@ -89,9 +103,9 @@ export function caseStore(store: Store, job: Job): Store {
       if (body.length > MAX_INPUT_BYTES) throw new JobError("An input file is larger than 40 MB");
       return body;
     },
-    async upload(path, body, contentType, bucket) {
+    async upload(path, body, contentType, bucket, replace) {
       check(path);
-      await store.upload(path, body, contentType, bucket);
+      await store.upload(path, body, contentType, bucket, replace);
     },
   };
 }
@@ -132,7 +146,7 @@ async function caseExport(job: Job, store: Store, db: Db): Promise<Result> {
   const zip = Buffer.from(zipSync(entries, { level: 6 }));
   const name = `${data.caseNo.replace(/[^A-Za-z0-9-]+/g, "_").slice(0, 40)}_export.zip`;
   const path = `${job.org_id}/${job.case_id}/exports/${job.id}/${name}`;
-  await store.upload(path, zip, "application/zip", "case-exports");
+  await store.upload(path, zip, "application/zip", "case-exports", true);
   return { path, meta: { fileName: name, bytes: zip.length, files: data.files.length } };
 }
 
@@ -146,7 +160,7 @@ async function draftPdf(job: Job, store: Store, db: Db): Promise<Result> {
     const check = await inspect(pdf);
     if (check.pdfaPart !== "2") throw new JobError("Conversion did not produce PDF/A-2");
     const path = v.docxPath.replace(/\.docx$/i, "") + ".pdf";
-    await store.upload(path, await readFile(pdf), PDF);
+    await store.upload(path, await readOutput(pdf), PDF, undefined, true);
     return { path, meta: { pages: check.pageCount, bytes: check.bytes } };
   });
 }
@@ -171,6 +185,7 @@ async function efilingBundle(job: Job, store: Store, db: Db): Promise<Result> {
   if (!c.drafts.some((d) => d.kind === "plaint")) throw new JobError("The bundle needs the approved plaint");
   if (!c.drafts.some((d) => d.kind === "list_of_documents")) throw new JobError("The bundle needs the approved list of documents");
   const includeIndex = job.payload.include_index === true;
+  if (includeIndex && !c.caption.defendants.length) throw new JobError("Add the defendants to the case first; the index page names them");
   const caption: CaptionInput = {
     ...c.caption,
     court: { name: courtTitle(c.caption.court.name, c.caption.court.district), place: c.caption.court.district },
@@ -191,19 +206,19 @@ async function efilingBundle(job: Job, store: Store, db: Db): Promise<Result> {
       drafts.push({ key: kind, title: DRAFT_TITLE[kind as BundleDraftKind], pages: await pageCount(pdf) });
     }
 
+    let total = drafts.reduce((n, d) => n + d.pages, 0);
     const annexParts: BundlePart[] = [];
     for (const [i, a] of annexures.entries()) {
       const doc = c.documents[a.document_id];
       if (!doc) throw new JobError("Annexure is not a document of this case");
       const raw = await store.download(doc.storagePath);
-      const src = await save(dir, `annex-${i}-src${isPdf(raw) ? ".pdf" : ".img"}`, raw);
-      if (isPdf(raw) && (await pageCount(src)) > MAX_ANNEXURE_PAGES) {
-        throw new JobError(`Annexure ${exhibitMark(i)} has more than ${MAX_ANNEXURE_PAGES} pages`);
-      }
-      const pdf = await ocrScan(src, join(dir, `annex-${i}.pdf`), undefined, !isPdf(raw));
+      const pdf = await annexurePdf(raw, i, dir);
       const key = `annex-${i}`;
       files.set(key, pdf);
-      annexParts.push({ key, title: a.title, pages: await pageCount(pdf), mark: exhibitMark(i) });
+      const pages = await pageCount(pdf);
+      total += pages;
+      if (total > MAX_BUNDLE_PAGES) throw new JobError(`The bundle has more than ${MAX_BUNDLE_PAGES} pages; file some annexures separately`);
+      annexParts.push({ key, title: a.title, pages, mark: exhibitMark(i) });
     }
 
     const parts = orderParts(drafts, annexParts);
@@ -224,14 +239,23 @@ async function efilingBundle(job: Job, store: Store, db: Db): Promise<Result> {
     const fileName = bundleFileName(c.caseNo);
     const out = join(dir, fileName);
     const inputs = [...(includeIndex ? [indexPdf] : []), ...parts.map((p) => files.get(p.key)!)];
-    await mergePdfA(inputs, planned, `${c.caseNo} — e-filing bundle`, dir, out);
-
-    const check = await inspect(out);
+    const title = `${c.caseNo} — e-filing bundle`;
+    await mergePdfA(inputs, planned, title, dir, out);
+    let file = out;
+    let check = await inspect(file);
+    let imageDpi: number | null = null;
+    for (const dpi of SMALLER_DPI) {
+      if (check.bytes <= MAX_DOC_BYTES) break;
+      file = await mergePdfA(inputs, planned, title, dir, join(dir, `smaller-${dpi}.pdf`), dpi);
+      check = await inspect(file);
+      imageDpi = dpi;
+    }
     const problems = bundleProblems(check);
     if (problems.length) throw new JobError(`Bundle not fit to file: ${problems.join("; ")}`);
 
+    const body = await readOutput(file);
     const path = `${job.org_id}/${job.case_id}/filing/${job.id}/${fileName}`;
-    await store.upload(path, await readFile(out), PDF);
+    await store.upload(path, body, PDF, undefined, true);
     await db.logUsage(job, "suit_pack", 1, { pages: check.pageCount });
     return {
       path,
@@ -239,6 +263,7 @@ async function efilingBundle(job: Job, store: Store, db: Db): Promise<Result> {
         fileName,
         pages: check.pageCount,
         bytes: check.bytes,
+        ...(imageDpi ? { imageDpi } : {}),
         entries: [
           ...(includeIndex ? [{ title: "Index", from: 1, to: indexPages }] : []),
           ...planned.map(({ title, from, to, mark }) => ({ title, from, to, mark })),
@@ -248,8 +273,21 @@ async function efilingBundle(job: Job, store: Store, db: Db): Promise<Result> {
   });
 }
 
-async function save(dir: string, name: string, body: Buffer) {
-  const p = join(dir, name);
-  await writeFile(p, body);
-  return p;
+const save = (dir: string, name: string, body: Buffer) => writeInput(join(dir, name), body);
+
+/** One uploaded scan → searchable PDF/A. Problems name the annexure, so the office knows which file. */
+async function annexurePdf(raw: Buffer, i: number, dir: string): Promise<string> {
+  const name = `Annexure ${exhibitMark(i)}`;
+  try {
+    let src = await save(dir, `annex-${i}-src${isPdf(raw) ? ".pdf" : ".img"}`, raw);
+    if (isPdf(raw)) {
+      if (await needsPassword(src)) throw new JobError(`${name} is password-protected; upload a copy that opens without a password`);
+      if (await isEncrypted(src)) src = await unrestricted(src, join(dir, `annex-${i}-open.pdf`));
+      if ((await pageCount(src)) > MAX_ANNEXURE_PAGES) throw new JobError(`${name} has more than ${MAX_ANNEXURE_PAGES} pages`);
+    }
+    return await ocrScan(src, join(dir, `annex-${i}.pdf`), undefined, !isPdf(raw));
+  } catch (e) {
+    if (e instanceof ToolError) throw new JobError(`${name} could not be read; the file may be damaged`, true);
+    throw e;
+  }
 }

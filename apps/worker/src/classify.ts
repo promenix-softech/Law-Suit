@@ -33,7 +33,9 @@ export interface Classified {
   confidence: number;
 }
 
-export function classifyPage(text: string): Classified {
+export function classifyPage(raw: string): Classified {
+  // OCR breaks headings over lines ("DEED\nOF GUARANTEE").
+  const text = raw.replace(/\s+/g, " ");
   let best: PageClass = "other";
   let bestScore = 0;
   let total = 0;
@@ -58,25 +60,47 @@ export interface CaseKey {
 
 /** OCR confuses these; fold them so the same number read twice compares equal. */
 export function normaliseAccount(raw: string): string {
-  return raw.toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1").replace(/S/g, "5").replace(/B/g, "8");
+  return raw.toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/[OQ]/g, "0").replace(/[IL]/g, "1").replace(/S/g, "5").replace(/B/g, "8");
 }
 
-const ACCOUNT = /(?:loan[ \t]+)?(?:a\/c|account)(?:[ \t]*(?:no\.?|number))?[ \t]*[:.\-]?[ \t]*([A-Z0-9][A-Z0-9 -]{4,24}[A-Z0-9])/gi;
-const NAME_LINE = /^(?:name|borrower)\s*:\s*(.+)$/im;
-const DEAR = /^[Dd]ear\s+([A-Z][A-Za-z.]+(?:\s+[A-Z][A-Za-z.]+){1,3})\s*,/m;
+// The number follows its label on the same line, or on the next one when the page is a table. Only
+// the label is consumed: in "STATEMENT OF ACCOUNT / Account: 123" the second label still counts.
+const ACCOUNT = /(?:\ba\/c|\baccount)(?=[ \t]*(?:(?:no|number|num)\b\.?)?[ \t]*[:.\-–]?[ \t]*\n?[ \t]*([A-Z0-9][A-Z0-9 \-\/]{4,24}[A-Z0-9]))/gi;
+/** Person's name: 2–5 words, each starting with a capital. */
+const PERSON = "([A-Z][A-Za-z.]*(?:[ \\t]+[A-Z][A-Za-z.]*){1,4})";
+const NAME_LINE = new RegExp(`^(?:[Nn]ame|NAME|[Bb]orrower|BORROWER)[ \\t]*[:.]?[ \\t]*\\n?[ \\t]*${PERSON}[ \\t]*$`, "gm");
+const DEAR = new RegExp(`^[Dd]ear[ \\t]+${PERSON}[ \\t]*,`, "gm");
+const ADDRESSEE = new RegExp(`^To[,;:.]?[ \\t]*\\n+[ \\t]*${PERSON}[ \\t]*,?$`, "gm");
+/** What stands in a name's place on signature blocks and letters to the bank. */
+const NOT_A_PERSON = /\b(bank|branch|manager|officer|guarantor|borrower|witness|sir|madam|india|limited|ltd)\b/i;
 
-export function caseKey(text: string): CaseKey {
-  // "STATEMENT OF ACCOUNT" also matches; take the first match that looks like a number.
+export function caseKey(raw: string): CaseKey {
+  const text = raw.replace(/\n\s*\n/g, "\n");
+  // "Account classified NPA" and "STATEMENT OF ACCOUNT" match the label too, so the first match
+  // that really holds a number counts. Digits are counted as printed: folding look-alikes first
+  // would turn words into numbers.
   let account: string | null = null;
   for (const m of text.matchAll(ACCOUNT)) {
-    const n = normaliseAccount(m[1]!.split(/\s{2,}|\n/)[0]!);
-    if ((n.match(/\d/g) ?? []).length >= 4 && n.length >= 6) {
-      account = n;
+    const value = accountIn(m[1]!);
+    if (value) {
+      account = normaliseAccount(value);
       break;
     }
   }
-  const name = NAME_LINE.exec(text)?.[1] ?? DEAR.exec(text)?.[1] ?? null;
-  return { account, borrower: name ? name.trim().replace(/\s+/g, " ").slice(0, 80) : null };
+  let borrower: string | null = null;
+  for (const re of [NAME_LINE, DEAR, ADDRESSEE]) {
+    borrower ??= [...text.matchAll(re)].map((m) => m[1]!).find((n) => !NOT_A_PERSON.test(n)) ?? null;
+  }
+  return { account, borrower: borrower ? borrower.trim().replace(/\s+/g, " ").slice(0, 80) : null };
+}
+
+/** The number at the start of a match: "3041 2345 678 dated" → "3041 2345 678"; null when it is words. */
+function accountIn(s: string): string | null {
+  const words = s.trim().split(/[ \t]+/);
+  let end = 0;
+  while (end < words.length && /\d/.test(words[end]!)) end++;
+  const value = words.slice(0, end).join(" ");
+  return (value.match(/\d/g) ?? []).length >= 5 ? value : null;
 }
 
 /** Levenshtein distance, capped (we only care whether it is ≤ 1). */
@@ -93,7 +117,17 @@ function distance(a: string, b: string, cap = 2): number {
   return Math.min(prev[b.length]!, cap);
 }
 
-export const sameAccount = (a: string, b: string) => a === b || (a.length >= 8 && distance(a, b) <= 1);
+/**
+ * With Marathi switched on, OCR sometimes mangles the letters in front of a number ("DEMO0040021"
+ * read as "2800040021") and keeps the digits. Two readings with the same last 6 digits are then one
+ * account — unless both are plain numbers of the same length, which really are two accounts.
+ */
+function sameTail(a: string, b: string): boolean {
+  if (a.slice(-6) !== b.slice(-6) || !/^\d{6}$/.test(a.slice(-6))) return false;
+  return !(/^\d+$/.test(a) && /^\d+$/.test(b) && a.length === b.length);
+}
+
+export const sameAccount = (a: string, b: string) => a === b || (a.length >= 8 && distance(a, b) <= 1) || sameTail(a, b);
 
 export interface PageKey extends CaseKey {
   pageNo: number;
