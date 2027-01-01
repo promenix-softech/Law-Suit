@@ -1,3 +1,4 @@
+import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { strToU8, zipSync } from "fflate";
 import { buildBundleIndex, courtTitle, type CaptionInput } from "@civil-suits/templates";
@@ -74,6 +75,8 @@ const PDF = "application/pdf";
 export const MAX_INPUT_BYTES = 40 * 1024 * 1024;
 export const MAX_ANNEXURE_PAGES = 300;
 export const MAX_BUNDLE_PAGES = 1000;
+/** All scans of one bundle together. The result must fit in 25 MB, so more cannot be filed anyway. */
+export const MAX_BUNDLE_INPUT_BYTES = 400 * 1024 * 1024;
 /** Scans are brought down step by step when the bundle is over the registry's 25 MB. */
 const SMALLER_DPI = [200, 150];
 
@@ -207,11 +210,14 @@ async function efilingBundle(job: Job, store: Store, db: Db): Promise<Result> {
     }
 
     let total = drafts.reduce((n, d) => n + d.pages, 0);
+    let inputBytes = 0;
     const annexParts: BundlePart[] = [];
     for (const [i, a] of annexures.entries()) {
       const doc = c.documents[a.document_id];
       if (!doc) throw new JobError("Annexure is not a document of this case");
       const raw = await store.download(doc.storagePath);
+      inputBytes += raw.length;
+      if (inputBytes > MAX_BUNDLE_INPUT_BYTES) throw new JobError("The annexures are too large together; file some of them separately");
       const pdf = await annexurePdf(raw, i, dir);
       const key = `annex-${i}`;
       files.set(key, pdf);
@@ -285,7 +291,10 @@ async function annexurePdf(raw: Buffer, i: number, dir: string): Promise<string>
       if (await isEncrypted(src)) src = await unrestricted(src, join(dir, `annex-${i}-open.pdf`));
       if ((await pageCount(src)) > MAX_ANNEXURE_PAGES) throw new JobError(`${name} has more than ${MAX_ANNEXURE_PAGES} pages`);
     }
-    return await ocrScan(src, join(dir, `annex-${i}.pdf`), undefined, !isPdf(raw));
+    const pdf = await ocrScan(src, join(dir, `annex-${i}.pdf`), undefined, !isPdf(raw));
+    // The job directory is memory: keep only what the bundle is made from.
+    await rm(src, { force: true });
+    return pdf;
   } catch (e) {
     if (e instanceof ToolError) throw new JobError(`${name} could not be read; the file may be damaged`, true);
     throw e;

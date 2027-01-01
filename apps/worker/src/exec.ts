@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { readdir, rm } from "node:fs/promises";
+import { readFile, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 
 /**
@@ -34,6 +34,16 @@ const MAX_STDOUT = 32 * 1024 * 1024;
 const binary = (tool: Tool) => (tool === "ocrmypdf" ? (process.env.OCRMYPDF_BIN ?? tool) : tool);
 
 /**
+ * In the converter container the tools run as a user of their own (CONVERTER_TOOL_UID): they can
+ * neither stop the service that starts them nor take over its socket, and after every run the
+ * service can end all they left running.
+ */
+function toolUser(): { uid: number; gid: number } | null {
+  const uid = Number(process.env.CONVERTER_TOOL_UID);
+  return uid ? { uid, gid: process.getgid!() } : null;
+}
+
+/**
  * Converters run in their own process group. On timeout (or when `signal` aborts) the whole group
  * is killed: soffice.bin, gs and tesseract children otherwise outlive their parent and keep
  * reading the temp dir. They get a minimal environment: never a key held by this process.
@@ -41,7 +51,7 @@ const binary = (tool: Tool) => (tool === "ocrmypdf" ? (process.env.OCRMYPDF_BIN 
 export function execTool(req: ExecRequest, signal?: AbortSignal): Promise<ExecResult> {
   return new Promise((resolve) => {
     const env = { PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: req.dir, TMPDIR: req.dir, LANG: "C.UTF-8" } as unknown as NodeJS.ProcessEnv;
-    const child = spawn(binary(req.tool), req.args, { detached: true, cwd: req.dir, env, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(binary(req.tool), req.args, { detached: true, cwd: req.dir, env, ...toolUser(), stdio: ["ignore", "pipe", "pipe"] });
     const out: Buffer[] = [];
     let outBytes = 0;
     let stderr = "";
@@ -79,7 +89,46 @@ export function execTool(req: ExecRequest, signal?: AbortSignal): Promise<ExecRe
   });
 }
 
-/** Empties a job directory. Runs as the converter's user, which owns what the converters created. */
+/** Runs a small system command as the tools' user; its outcome is checked by the caller. */
+function asToolUser(cmd: string, args: string[]): Promise<void> {
+  return new Promise((resolve) => {
+    const child = spawn(cmd, args, { ...toolUser(), cwd: "/", env: { PATH: "/usr/bin:/bin" } as unknown as NodeJS.ProcessEnv, stdio: "ignore" });
+    child.on("error", () => resolve());
+    child.on("close", () => resolve());
+  });
+}
+
+async function toolProcesses(uid: number): Promise<number> {
+  let n = 0;
+  for (const pid of (await readdir("/proc")).filter((p) => /^\d+$/.test(p))) {
+    const status = await readFile(`/proc/${pid}/status`, "utf8").catch(() => "");
+    // Zombies hold nothing and run nothing; the container's init collects them.
+    if (new RegExp(`^Uid:\\s+${uid}\\s`, "m").test(status) && !/^State:\s+Z/m.test(status)) n++;
+  }
+  return n;
+}
+
+/**
+ * Ends everything the tools left running, so nothing of one office's job lives on into the next.
+ * False when something survives; the service then ends itself, and the container with it.
+ */
+export async function endTools(): Promise<boolean> {
+  const user = toolUser();
+  if (!user) return true;
+  for (let i = 0; i < 20; i++) {
+    if (!(await toolProcesses(user.uid))) return true;
+    await asToolUser("/bin/sh", ["-c", "kill -9 -1"]);
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  return !(await toolProcesses(user.uid));
+}
+
+/** Empties a job directory, and the tools' files in /tmp, as the user that owns them. */
 export async function emptyDir(dir: string): Promise<void> {
+  if (toolUser()) {
+    await asToolUser("/usr/bin/find", [dir, "-mindepth", "1", "-delete"]);
+    await asToolUser("/usr/bin/find", ["/tmp", "-mindepth", "1", "-user", String(toolUser()!.uid), "-delete"]);
+    return;
+  }
   for (const name of await readdir(dir)) await rm(join(dir, name), { recursive: true, force: true }).catch(() => undefined);
 }

@@ -35,7 +35,7 @@ export interface Classified {
 
 export function classifyPage(raw: string): Classified {
   // OCR breaks headings over lines ("DEED\nOF GUARANTEE").
-  const text = raw.replace(/\s+/g, " ");
+  const text = raw.slice(0, MAX_PAGE_CHARS).replace(/\s+/g, " ");
   let best: PageClass = "other";
   let bestScore = 0;
   let total = 0;
@@ -74,8 +74,24 @@ const ADDRESSEE = new RegExp(`^To[,;:.]?[ \\t]*\\n+[ \\t]*${PERSON}[ \\t]*,?$`, 
 /** What stands in a name's place on signature blocks and letters to the bank. */
 const NOT_A_PERSON = /\b(bank|branch|manager|officer|guarantor|borrower|witness|sir|madam|india|limited|ltd)\b/i;
 
+/** One page of a loan file is a few thousand characters; more is not a page worth reading. */
+const MAX_PAGE_CHARS = 100_000;
+
+/**
+ * Single spaces and line breaks only. The patterns below allow optional spaces in several places,
+ * and on a long run of them (a hostile PDF can hold thousands) they would try every division.
+ */
+export function tidy(raw: string): string {
+  return raw
+    .slice(0, MAX_PAGE_CHARS)
+    .split("\n")
+    .map((l) => l.replace(/\s+/g, " ").trim())
+    .filter(Boolean)
+    .join("\n");
+}
+
 export function caseKey(raw: string): CaseKey {
-  const text = raw.replace(/\n\s*\n/g, "\n");
+  const text = tidy(raw);
   // "Account classified NPA" and "STATEMENT OF ACCOUNT" match the label too, so the first match
   // that really holds a number counts. Digits are counted as printed: folding look-alikes first
   // would turn words into numbers.

@@ -42,6 +42,8 @@ services:
     build: { context: ../.., dockerfile: apps/worker/Dockerfile, target: converter }
     image: civil-suits-converter:local
     network_mode: none
+    # Only to start the tools as their own user and to end them.
+    cap_add: [SETUID, SETGID, KILL]
     volumes: ["jobs:/jobs", "ipc:/ipc"]
     tmpfs: ["/tmp:size=64m,mode=1777"]
     mem_limit: ${CONVERTER_MEMORY:-5g}
@@ -56,7 +58,7 @@ volumes:
   jobs:
     driver_opts: { type: tmpfs, device: tmpfs, o: "size=${JOB_DIR_SIZE:-2g},uid=10001,gid=10000,mode=0750,noexec,nosuid,nodev" }
   ipc:
-    driver_opts: { type: tmpfs, device: tmpfs, o: "size=1m,uid=10002,gid=10000,mode=0750,noexec,nosuid,nodev" }
+    driver_opts: { type: tmpfs, device: tmpfs, o: "size=1m,uid=0,gid=10000,mode=0750,noexec,nosuid,nodev" }
 
 secrets:
   service_role_key:

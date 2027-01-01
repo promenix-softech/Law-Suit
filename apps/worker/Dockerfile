@@ -21,7 +21,10 @@ COPY apps/worker apps/worker
 
 # Ubuntu 24.04 (supported to 2029): the converter versions the tests run with.
 FROM ubuntu:24.04 AS converter
-RUN apt-get update \
+# update.sh passes the week, so security fixes of these packages are not held back by the build cache.
+ARG PACKAGES_AS_OF=unset
+RUN echo "packages as of $PACKAGES_AS_OF" \
+ && apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       libreoffice-writer-nogui ghostscript qpdf poppler-utils ocrmypdf \
       tesseract-ocr tesseract-ocr-eng tesseract-ocr-mar \
@@ -29,12 +32,14 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/* \
  && fc-cache -f \
  && groupadd --gid 10000 jobs \
- && useradd --uid 10002 --gid 10000 --no-create-home --home-dir /tmp --shell /usr/sbin/nologin converter
+ && useradd --uid 10002 --gid 10000 --no-create-home --home-dir /tmp --shell /usr/sbin/nologin tools
 COPY --from=app /usr/local/bin/node /usr/local/bin/node
 COPY --from=app /app /app
-ENV NODE_ENV=production JOB_TMP=/jobs CONVERTER_SOCKET=/ipc/converter.sock
+ENV NODE_ENV=production JOB_TMP=/jobs CONVERTER_SOCKET=/ipc/converter.sock CONVERTER_TOOL_UID=10002
 WORKDIR /app/apps/worker
-USER 10002:10000
+# The service itself only starts and ends tools; compose.yml leaves it nothing but the rights for
+# that. The tools, which open the files, run as 10002 with no rights at all.
+USER 0:10000
 CMD ["node", "--import", "tsx", "src/converter-main.ts"]
 HEALTHCHECK --interval=30s --timeout=10s --start-period=20s CMD ["node", "scripts/healthcheck.mjs", "converter"]
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { caseKey, classifyPage, groupPages, normaliseAccount, sameAccount } from "./classify";
+import { scanForInjection } from "@civil-suits/domain";
+import { caseKey, classifyPage, groupPages, normaliseAccount, sameAccount, tidy } from "./classify";
 
 // OCR output of the synthetic scans (apps/worker/scripts/synthetic-scans.ts), noise included.
 const SANCTION = `SANCTION LETTER
@@ -86,6 +87,19 @@ describe("groupPages", () => {
 });
 
 // OCR output (eng+mar) of docs/demo-kit: the layouts real bank files have.
+describe("hostile page text", () => {
+  it("is read in no time, whatever runs of characters it holds", () => {
+    const started = Date.now();
+    for (const run of [" ", "\t", "\n", "A ", "A", "1", "account ", "To,\n", "- "]) {
+      const t = `account${run.repeat(20_000)}!`;
+      caseKey(t);
+      classifyPage(t);
+      scanForInjection(tidy(t));
+    }
+    expect(Date.now() - started).toBeLessThan(2000);
+  });
+});
+
 describe("bank file layouts", () => {
   it("reads the account number and name from a table", () => {
     const t = "STATEMENT\n\nOF ACCOUNT\n\nName\n\nRohit Demo Joshi\n\nLoan account no.\n\nDEMO40217731\n\nFacility\n30/06/2025 | Account classified NPA (interest not applied";

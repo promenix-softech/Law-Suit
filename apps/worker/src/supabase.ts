@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { PartyRole, SuitType } from "@civil-suits/templates";
 import { suitTypeOf } from "@civil-suits/templates";
-import type { CaseForBundle, Db, Job, Store } from "./jobs";
+import { JobError, type CaseForBundle, type Db, type Job, type Store } from "./jobs";
 import type { Batch, IntakeDb } from "./intake";
 
 const BUCKET = "case-files";
@@ -216,7 +216,7 @@ export function supabaseIntakeDb(sb: SupabaseClient): IntakeDb {
         .select("id")
         .single();
       // The office's scheme may refuse new cases (database trigger, SQLSTATE CS001): say so on the batch.
-      if (error?.code === "CS001") throw new Error(`The office's scheme refuses new cases (${error.message.replace(/^scheme: /, "")})`);
+      if (error?.code === "CS001") throw new JobError(`The office's scheme refuses new cases (${error.message.replace(/^scheme: /, "")})`);
       if (error || !data) throw new Error("Could not create case");
       // Record it at once, so a retry reuses this case instead of refusing the number.
       const { data: cur } = await sb.from("batches").select("created_cases").eq("id", batch.id).single();
@@ -269,7 +269,8 @@ export async function failBatch(sb: SupabaseClient, batch: ClaimedBatch, message
     .from("batches")
     .update({
       status: retry ? (batch.status === "splitting" ? "uploaded" : "applying") : "failed",
-      locked_at: null,
+      // claim_batch takes a batch whose lock is 30 minutes old: the next try comes in 1, then 4 minutes.
+      locked_at: retry ? new Date(Date.now() - (30 - batch.attempts ** 2) * 60_000).toISOString() : null,
       error: message.slice(0, 300),
     })
     .eq("id", batch.id)

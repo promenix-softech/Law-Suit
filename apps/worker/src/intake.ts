@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { scanForInjection, stripInvisible } from "@civil-suits/domain";
-import { caseKey, classifyPage, groupPages, type PageClass } from "./classify";
+import { caseKey, classifyPage, groupPages, tidy, type PageClass } from "./classify";
 import { JobError, type Store } from "./jobs";
 import { extractPages, needsPassword, ocrScan, pageCount, pageText, readOutput, withTempDir, writeInput } from "./tools";
 import { pathInCase } from "./bundle";
@@ -86,7 +86,7 @@ export async function splitBatch(batch: Batch, store: Store, db: IntakeDb): Prom
       const text = stripInvisible(raw);
       const flags: PageFlag[] = [];
       if (text !== raw) flags.push("hidden_text");
-      if (scanForInjection(text).suspicious) flags.push("injection");
+      if (scanForInjection(tidy(text)).suspicious) flags.push("injection");
       keyed.push({ pageNo: i, text, flags, ...caseKey(text) });
     }
     const groups = groupPages(keyed);
