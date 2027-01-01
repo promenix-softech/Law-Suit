@@ -8,6 +8,7 @@ import type { T } from "./i18n";
 
 export const MR_MESSAGES: Record<string, string> = {
   // common
+  "The annexures are too large together; file some of them separately": "सगळी जोडपत्रे मिळून फार मोठी आहेत; काही वेगळी दाखल करा",
   "Database is not configured.": "Database जोडलेला नाही.",
   "Database is not configured yet.": "Database अजून जोडलेला नाही.",
   "Case not found.": "प्रकरण सापडले नाही.",
@@ -336,6 +337,7 @@ export const MR_MESSAGE_PATTERNS: [RegExp, (m: RegExpExecArray, t: T) => string]
   [/^Saved as v(\d+)\. Submit it for approval when ready\.$/, (m) => `आवृत्ती ${m[1]} म्हणून जतन झाले. तयार झाल्यावर मंजुरीसाठी पाठवा.`],
   [/^Document uploaded\. AI reading did not start: (.*)$/, (m, t) => `कागदपत्र अपलोड झाले. AI वाचन सुरू झाले नाही: ${t(m[1]!)}`],
   [/^Extracted (\d+) field\(s\) — review below\.$/, (m) => `${m[1]} नोंदी वाचल्या — खाली तपासा.`],
+  [/^The office's scheme refuses new cases \((.*)\)$/, () => "कार्यालयाच्या योजनेत नवीन प्रकरणे उघडता येत नाहीत"],
   [/^OCR done — (\d+) page\(s\)\.$/, (m) => `OCR पूर्ण — ${m[1]} पाने.`],
   [/^Case number (.+) already exists\.$/, (m) => `प्रकरण क्रमांक ${m[1]} आधीच वापरला आहे.`],
   [/^Case number (.+) was taken after the split was confirmed$/, (m) => `गट मान्य केल्यानंतर प्रकरण क्रमांक ${m[1]} दुसरीकडे वापरला गेला`],
