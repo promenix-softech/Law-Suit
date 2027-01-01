@@ -5,6 +5,7 @@ import { z } from "zod";
 import { commercialCheck, suitRoute } from "@civil-suits/domain";
 import { encryptText } from "@/lib/crypto";
 import { BULK_KINDS, FIELD_BY_KEY, normalise } from "@/lib/extract/fields";
+import { guarantorChanges, guarantorsOf } from "@/lib/extract/guarantors";
 import { decodeField, encodeField } from "@/lib/extract/stored";
 import { loadOfficeConfig, OFFICE_CONFIG_ERROR } from "@/lib/office-profile";
 import { ExecutedDocsSchema } from "@/lib/particulars";
@@ -154,21 +155,23 @@ export async function applyVerifiedFields(caseId: string): Promise<ActionResult>
     applied.push("borrower");
   }
 
-  const guarantor = v.get("guarantor_name");
-  const guarantorAddress = v.get("guarantor_address") ?? null;
-  // The address goes only to the guarantor whose verified name it was read with.
-  const known = guarantor ? (c.parties ?? []).find((p) => p.role === "guarantor" && p.name === guarantor) : undefined;
-  if (guarantor && !known) {
-    const position = Math.max(0, ...(c.parties ?? []).map((p) => p.position)) + 1;
-    const { error } = await supabase
-      .from("parties")
-      .insert({ org_id: c.org_id, case_id: caseId, role: "guarantor", position, name: guarantor, address: guarantorAddress });
-    if (error) return fail("the guarantor");
+  // An address goes only to the guarantor whose verified name it was read with.
+  const wanted = guarantorsOf(v.get("guarantor_name"), v.get("guarantor_address"));
+  if (wanted.length) {
+    const { update, insert } = guarantorChanges((c.parties ?? []).filter((p) => p.role === "guarantor"), wanted);
+    for (const g of update) {
+      const { error } = await supabase.from("parties").update({ name: g.name, ...(g.address ? { address: g.address } : {}) }).eq("id", g.id);
+      if (error) return fail("the guarantor");
+    }
+    let position = Math.max(1, ...(c.parties ?? []).map((p) => p.position));
+    for (const g of insert) {
+      position += 1;
+      const { error } = await supabase
+        .from("parties")
+        .insert({ org_id: c.org_id, case_id: caseId, role: "guarantor", position, name: g.name, address: g.address });
+      if (error) return fail("the guarantor");
+    }
     applied.push("guarantor");
-  } else if (known && guarantorAddress) {
-    const { error } = await supabase.from("parties").update({ address: guarantorAddress }).eq("id", known.id);
-    if (error) return fail("the guarantor");
-    applied.push("guarantor address");
   }
 
   if (v.has("outstanding_amount")) {
