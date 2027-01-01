@@ -2870,6 +2870,21 @@ select pg_temp.expect((select status from public.cases where id = 'c0000000-0000
   'a new Marathi version does not reopen an approved case');
 rollback;
 
+-- a DRT Original Application moves the case like a plaint (20270102020000)
+begin;
+insert into public.drafts (id, org_id, case_id, doc_kind, language, created_by, status, current_version) values
+  ('d0000000-0000-0000-0000-0000000000c2', '11111111-1111-1111-1111-111111111111',
+   'c0000000-0000-0000-0000-000000000001', 'original_application', 'en', '00000000-0000-0000-0000-0000000000d1', 'in_approval', 1);
+update public.cases set status = 'in_approval', assigned_approver = '00000000-0000-0000-0000-0000000000a1'
+ where id = 'c0000000-0000-0000-0000-000000000001';
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a1');
+insert into public.approvals (org_id, draft_id, decision)
+values ('11111111-1111-1111-1111-111111111111', 'd0000000-0000-0000-0000-0000000000c2', 'approved');
+reset role;
+select pg_temp.expect((select status from public.cases where id = 'c0000000-0000-0000-0000-000000000001') = 'approved',
+  'approving the DRT Original Application approves the case');
+rollback;
+
 select pg_temp.expect(
   not exists (select 1 from pg_tables where schemaname = 'public' and not rowsecurity),
   'RLS enabled on every public table');

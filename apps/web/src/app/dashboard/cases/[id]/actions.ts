@@ -605,7 +605,7 @@ export async function submitForApproval(draftId: string): Promise<ActionResult> 
   if (error || !updated?.length) return { ok: false, error: "You cannot submit this draft." };
 
   const c = one(d.cases) as CaseRow | null;
-  if (d.doc_kind === "plaint" && d.language === "en" && c) await setCaseStatus(supabase, c, "in_approval");
+  if (SUIT_KINDS.has(d.doc_kind) && d.language === "en" && c) await setCaseStatus(supabase, c, "in_approval");
 
   revalidatePath(`/dashboard/cases/${d.case_id}`);
   revalidatePath("/dashboard/approvals");
