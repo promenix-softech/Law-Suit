@@ -1,7 +1,9 @@
-import { courtFeeFor, particularsOfClaim, rupees } from "@civil-suits/domain";
+import { courtFeeFor, drtFee, particularsOfClaim, rupees } from "@civil-suits/domain";
 import type { CaptionInput } from "./caption";
 import type { DemandNoticeInput } from "./demandNotice";
 import type { OfficeProfile } from "./format";
+import type { InterimApplicationInput } from "./interimApplication";
+import type { OriginalApplicationInput } from "./originalApplication";
 import type { PlaintInput } from "./plaint";
 
 /**
@@ -90,4 +92,41 @@ export const noticeFixture: DemandNoticeInput = {
   claimAsOn: "2026-06-30",
   paymentDays: 7,
   isCommercial: false,
+};
+
+/** Invented DRT case (₹25.4 lakh, one facility). */
+export const drtFixture: OriginalApplicationInput = {
+  bench: { name: "Debts Recovery Tribunal", place: "Pune" },
+  year: 2026,
+  bank: { name: "Bank of Maharashtra", branch: "Demo Branch, Pune", address: "Plot 0, Demo Road, Pune 411000" },
+  officer: { name: "Neha Demo Deshmukh", designation: "Chief Manager", age: 41 },
+  defendants: [
+    { name: "Prakash Demo Shinde", role: "borrower", address: "Synthetic address, Pune" },
+    { name: "Kavita Test Pawar", role: "guarantor", address: null },
+  ],
+  facilities: [
+    {
+      facilityType: "Term Loan",
+      accountNo: "XXXXXX4021",
+      sanctionDate: "2022-03-14",
+      sanctionAmountPaise: rupees(22_00_000),
+      rateBps: 1050,
+      documents: [{ title: "Term Loan Agreement", date: "2022-03-16" }, { title: "Deed of Guarantee", date: "2022-03-16" }],
+    },
+  ],
+  npaDate: "2024-08-31",
+  claimPaise: rupees(25_40_000),
+  claimAsOn: "2026-09-30",
+  feePaise: drtFee(rupees(25_40_000)),
+  notice: { date: "2026-07-01" },
+  filingDate: "2026-10-21",
+};
+
+/** Invented commercial suit that seeks urgent interim relief. */
+export const interimFixture: InterimApplicationInput = {
+  ...captionFixture,
+  court: { name: "Commercial Court", place: "Pune" },
+  suitType: "commercial",
+  claimPaise: rupees(8_90_000),
+  filingDate: "2026-10-22",
 };

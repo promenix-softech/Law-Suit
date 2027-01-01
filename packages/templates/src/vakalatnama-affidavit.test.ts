@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { vakalatnamaStamps } from "@civil-suits/domain";
 import { describe, expect, it } from "vitest";
 import { buildAffidavit } from "./affidavit";
 import { toPlainText } from "./model";
@@ -9,7 +10,12 @@ const golden = (name: string) => readFileSync(new URL(`./__golden__/${name}`, im
 
 describe("buildVakalatnama (office format)", () => {
   it("matches the golden text", () => {
-    expect(toPlainText(buildVakalatnama({ ...base, office: officeFixture }))).toBe(golden("vakalatnama.en.txt"));
+    expect(toPlainText(buildVakalatnama({ ...base, office: officeFixture, stamps: vakalatnamaStamps("MH") }))).toBe(golden("vakalatnama.en.txt"));
+  });
+
+  it("prints stamp amounts only where the State's are verified", () => {
+    expect(toPlainText(buildVakalatnama({ ...base, stamps: vakalatnamaStamps("MH") }))).toContain("Welfare Fund stamp (Rs. 20/-) and court-fee stamp (Rs. 10/-)");
+    expect(toPlainText(buildVakalatnama({ ...base, stamps: vakalatnamaStamps("GJ") }))).not.toContain("Rs.");
   });
 
   it("appoints the firm and its advocates and prints the firm block", () => {
@@ -47,10 +53,11 @@ describe("buildAffidavit (office format)", () => {
     expect(t).not.toContain("Applicant");
   });
 
-  it("is a flagged statement of truth for commercial suits", () => {
+  it("is the prescribed statement of truth for commercial suits of either procedure", () => {
     const d = buildAffidavit({ ...base, suitType: "commercial" });
     expect(d.templateId).toBe("statement_of_truth.en");
-    expect(toPlainText(d)).toContain("consequences of making a false statement");
+    expect(toPlainText(d)).toBe(golden("statement_of_truth.en.txt"));
+    expect(buildAffidavit({ ...base, commercial: true }).templateId).toBe("statement_of_truth.en");
   });
 
   it("requires a defendant", () => {
