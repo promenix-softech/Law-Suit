@@ -15,7 +15,7 @@ import {
   convertInchesToTwip,
   convertMillimetersToTwip,
 } from "docx";
-import { LEGAL_REVIEW, alphaMark, type DocModel } from "./model";
+import { LEGAL_REVIEW, listMark, type DocModel } from "./model";
 
 interface Profile {
   /** Half-points. */
@@ -88,6 +88,8 @@ const OFFICE_MARGINS: Profile["margin"] = {
 export async function renderDocx(doc: DocModel, opts: { courtMargins?: CourtMargins } = {}): Promise<Buffer> {
   const base = PROFILES[doc.layout ?? "efiling"];
   const pf = (doc.layout ?? "efiling") === "efiling" && (opts.courtMargins ?? "office") === "office" ? { ...base, margin: OFFICE_MARGINS } : base;
+  // Devanagari has signs above and below the letters: near-single lines need a little more room.
+  const tight = doc.language === "mr" ? { table: 320, lines: 330 } : { table: 240, lines: 276 };
   const textWidth = A4.width - pf.margin.left - pf.margin.right;
   const twips = (percent: number) => Math.round((textWidth * percent) / 100);
 
@@ -125,7 +127,7 @@ export async function renderDocx(doc: DocModel, opts: { courtMargins?: CourtMarg
               borders,
               width: { size: twips(widths[i] ?? 0), type: WidthType.DXA },
               margins: { top: 60, bottom: 60, left: 100, right: 100 },
-              children: [new Paragraph({ spacing: { line: 240 }, children: [run(text, { bold })] })],
+              children: [new Paragraph({ spacing: { line: tight.table }, children: [run(text, { bold })] })],
             }),
         ),
       });
@@ -142,7 +144,7 @@ export async function renderDocx(doc: DocModel, opts: { courtMargins?: CourtMarg
       new TableCell({
         width: { size: Math.round(textWidth / 2), type: WidthType.DXA },
         borders: { top: NO_BORDER, bottom: NO_BORDER, left: NO_BORDER, right: NO_BORDER },
-        children: (lines.length ? lines : [""]).map((l) => new Paragraph({ alignment: align, spacing: { line: 276, after: 0 }, children: [run(l, { bold: !!l })] })),
+        children: (lines.length ? lines : [""]).map((l) => new Paragraph({ alignment: align, spacing: { line: tight.lines, after: 0 }, children: [run(l, { bold: !!l })] })),
       });
     return new Table({
       width: { size: textWidth, type: WidthType.DXA },
@@ -172,7 +174,7 @@ export async function renderDocx(doc: DocModel, opts: { courtMargins?: CourtMarg
       b.items.forEach((t, i) =>
         children.push(
           new Paragraph({
-            children: [run(`${b.style === "alpha" ? `${alphaMark(i)})` : `${i + 1}.`}\t${t}`)],
+            children: [run(`${listMark(b.style, i)}\t${t}`)],
             alignment: AlignmentType.JUSTIFIED,
             indent: { left: 1080, hanging: 360 },
             tabStops: [{ type: "left", position: 1080 }],
@@ -185,7 +187,7 @@ export async function renderDocx(doc: DocModel, opts: { courtMargins?: CourtMarg
       const alignment = b.align === "right" ? AlignmentType.RIGHT : b.align === "center" ? AlignmentType.CENTER : AlignmentType.LEFT;
       for (const l of b.lines) {
         children.push(
-          new Paragraph({ children: [run(l, { bold: b.bold })], alignment, indent: b.indent ? { left: 360 } : undefined, spacing: { line: 276, after: 0 } }),
+          new Paragraph({ children: [run(l, { bold: b.bold })], alignment, indent: b.indent ? { left: 360 } : undefined, spacing: { line: tight.lines, after: 0 } }),
         );
       }
       children.push(new Paragraph({ spacing: { line: 276, after: 0 }, children: [] }));
@@ -234,7 +236,7 @@ export async function renderDocx(doc: DocModel, opts: { courtMargins?: CourtMarg
                   new Paragraph({
                     alignment: AlignmentType.CENTER,
                     children: [
-                      new TextRun({ font: FONT, size: 20, children: ["Page ", PageNumber.CURRENT, " of ", PageNumber.TOTAL_PAGES] }),
+                      new TextRun({ font: FONT, size: 20, children: [doc.language === "mr" ? "पान " : "Page ", PageNumber.CURRENT, doc.language === "mr" ? " / " : " of ", PageNumber.TOTAL_PAGES] }),
                     ],
                   }),
                 ],

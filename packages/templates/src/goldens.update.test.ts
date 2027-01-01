@@ -8,7 +8,9 @@ import { buildAddressMemo, buildBbeCertificate, buildCourtFeeLetter, buildEfilin
 import { buildDemandNotice } from "./demandNotice";
 import { buildDemandNoticeMr } from "./demandNoticeMr";
 import { captionFixture, noticeFixture, officeFixture, plaintFixture } from "./testFixtures";
+import { buildPlaintMr } from "./plaintMr";
 import { buildVakalatnama } from "./vakalatnama";
+import { buildAffidavitMr, buildVakalatnamaMr } from "./vakalatnamaAffidavitMr";
 
 /**
  * Rewrites the office-format golden files. Runs only with UPDATE_GOLDEN=1; review the diff
@@ -40,4 +42,7 @@ it.runIf(process.env.UPDATE_GOLDEN === "1")("writes office-format goldens", () =
   write("efiling_sheet.en.txt", buildEfilingSheet(plaintFixture));
   write("demand_notice.en.txt", buildDemandNotice(noticeFixture));
   write("demand_notice.mr.txt", buildDemandNoticeMr(noticeFixture));
+  write("plaint.summary_o37.mr.txt", buildPlaintMr(plaintFixture));
+  write("vakalatnama.mr.txt", buildVakalatnamaMr({ ...captionFixture, office: officeFixture }));
+  write("affidavit.mr.txt", buildAffidavitMr(captionFixture));
 });

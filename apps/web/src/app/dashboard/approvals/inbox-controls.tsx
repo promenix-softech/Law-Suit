@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { translator, type Lang } from "@/lib/i18n";
+import { messageTranslator, translator, type Lang } from "@/lib/i18n";
 import { decideDraft } from "../cases/[id]/actions";
 
 /**
@@ -34,7 +34,7 @@ export function InboxDecision({ draftId, paper, lang }: { draftId: string; paper
         <button type="button" onClick={() => setReturning(true)} disabled={pending} className="btn px-3 py-1 text-xs" aria-label={`${t("Send back")}: ${paper}`}>
           ↩ {t("Send back")}
         </button>
-        {error && <span className="text-xs text-red-600 dark:text-red-400">{t(error)}</span>}
+        {error && <span className="text-xs text-red-600 dark:text-red-400">{messageTranslator(lang)(error)}</span>}
       </div>
     );
   }
@@ -59,7 +59,7 @@ export function InboxDecision({ draftId, paper, lang }: { draftId: string; paper
         <button type="button" onClick={() => setReturning(false)} disabled={pending} className="btn px-3 py-1 text-xs">
           {t("Cancel")}
         </button>
-        {error && <span className="text-xs text-red-600 dark:text-red-400">{t(error)}</span>}
+        {error && <span className="text-xs text-red-600 dark:text-red-400">{messageTranslator(lang)(error)}</span>}
       </div>
     </div>
   );

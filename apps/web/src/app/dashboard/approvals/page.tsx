@@ -170,17 +170,17 @@ export default async function ApprovalsPage() {
                                 {name} <span className="muted text-xs">v{p.version}</span>
                               </p>
                               <p className="muted text-xs">
-                                {t("Sent on")}: {fmtDate(p.since)}
+                                {t("Sent on")}: {fmtDate(p.since, lang)}
                                 {p.note ? <> · ✎ {p.note}</> : p.version === 1 ? <> · {t("New paper")}</> : <> · {t("New version")}</>}
                               </p>
                               {p.last?.decision === "returned" && (
                                 <p className="mt-1 rounded-lg bg-amber-500/10 px-2 py-1 text-xs">
-                                  {t("Sent back earlier")} ({nameOf(p.last.by)}, {fmtDate(p.last.at)}): “{p.last.comments}”
+                                  {t("Sent back earlier")} ({nameOf(p.last.by)}, {fmtDate(p.last.at, lang)}): “{p.last.comments}”
                                 </p>
                               )}
                             </div>
                             <div className="flex shrink-0 flex-wrap items-center gap-2">
-                              {url && <DraftPreview url={url} heading={`${g.caseNo} · ${docLabel(p.docKind)} v${p.version}`} lang={lang} />}
+                              {url && <DraftPreview url={url} heading={`${g.caseNo} · ${docLabel(p.docKind, t)} v${p.version}`} lang={lang} />}
                               {url && (
                                 <a className="btn px-3 py-1 text-xs" href={url}>
                                   ⬇ DOCX
@@ -219,7 +219,7 @@ export default async function ApprovalsPage() {
                     </p>
                     <p className="mt-1 rounded-lg bg-amber-500/10 px-2 py-1 text-sm">“{p.last?.comments}”</p>
                     <p className="muted mt-1 text-xs">
-                      {nameOf(p.last?.by)} · {fmtDate(p.since)}
+                      {nameOf(p.last?.by)} · {fmtDate(p.since, lang)}
                     </p>
                   </div>
                   <Link href={`/dashboard/cases/${p.caseId}`} className="btn btn-primary shrink-0 px-3 py-1 text-xs">
@@ -265,7 +265,7 @@ export default async function ApprovalsPage() {
                     <span className="font-medium">{p.caseNo}</span> · {paperName(p, t)} <span className="muted text-xs">v{p.version}</span>
                   </Link>
                   <p className="muted text-xs">
-                    {fmtDate(p.since)} · “{p.last?.comments}”
+                    {fmtDate(p.since, lang)} · “{p.last?.comments}”
                   </p>
                 </li>
               ))}
@@ -292,7 +292,7 @@ export default async function ApprovalsPage() {
                       {a.comments && <p className="muted text-xs">“{a.comments}”</p>}
                     </div>
                     <span className="flex shrink-0 items-center gap-2">
-                      <span className="muted text-xs">{fmtDate(a.created_at)}</span>
+                      <span className="muted text-xs">{fmtDate(a.created_at, lang)}</span>
                       <span className={`pill ${a.decision === "approved" ? "pill-green" : "pill-amber"}`}>{a.decision === "approved" ? t("Approved") : t("Sent back")}</span>
                     </span>
                   </li>

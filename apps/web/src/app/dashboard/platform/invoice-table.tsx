@@ -34,7 +34,7 @@ export function InvoiceTable({ rows, showOffice, t, lang }: { rows: InvoiceRow[]
                 <a href={`/dashboard/platform/invoices/${r.id}`} className="font-semibold hover:underline">
                   {r.invoiceNo}
                 </a>
-                <span className="muted block text-xs">{fmtDate(r.issuedAt)}</span>
+                <span className="muted block text-xs">{fmtDate(r.issuedAt, lang)}</span>
               </td>
               {showOffice && (
                 <td className="px-3 py-3">
@@ -44,7 +44,7 @@ export function InvoiceTable({ rows, showOffice, t, lang }: { rows: InvoiceRow[]
                 </td>
               )}
               <td className="px-3 py-3 whitespace-nowrap">
-                {fmtDate(r.periodStart)} – {fmtDate(r.periodEnd)}
+                {fmtDate(r.periodStart, lang)} – {fmtDate(r.periodEnd, lang)}
               </td>
               <td className="px-3 py-3 text-right tabular-nums">{formatINR(r.totalPaise)}</td>
               <td className="px-3 py-3">
