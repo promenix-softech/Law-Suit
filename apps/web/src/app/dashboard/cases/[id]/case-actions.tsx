@@ -2,6 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useT } from "@/components/lang-provider";
 import { translator, type Lang } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/client";
 import { uploadName } from "@/lib/upload-name";
@@ -46,11 +47,12 @@ async function uploadToCase(orgId: string, caseId: string, folder: "scans" | "me
 }
 
 function Status({ result }: { result: ActionResult | null }) {
+  const { tm } = useT();
   if (!result) return null;
   return result.ok ? (
-    <p className="fade-up text-sm text-emerald-700 dark:text-emerald-300">✓ {result.message}</p>
+    <p className="fade-up text-sm text-emerald-700 dark:text-emerald-300">✓ {tm(result.message)}</p>
   ) : (
-    <p className="fade-up text-sm text-red-600 dark:text-red-400">{result.error}</p>
+    <p className="fade-up text-sm text-red-600 dark:text-red-400">{tm(result.error)}</p>
   );
 }
 
@@ -103,7 +105,7 @@ export function UploadScan({ orgId, caseId, lang }: { orgId: string; caseId: str
           {t("AI reads it automatically")}
         </label>
         {autoRead && (
-          <select value={language} onChange={(e) => setLanguage(e.target.value as typeof language)} className="input-glass w-auto px-2 py-1 text-xs" aria-label="Scan language">
+          <select value={language} onChange={(e) => setLanguage(e.target.value as typeof language)} className="input-glass w-auto px-2 py-1 text-xs" aria-label={t("Scan language")}>
             <option value="en-IN">{t("English scan")}</option>
             <option value="mr-IN">{t("Marathi scan")}</option>
           </select>
@@ -123,12 +125,13 @@ export function GenerateDraft({
   kind: DocKind;
   label: string;
 }) {
+  const { t } = useT();
   const [pending, start] = useTransition();
   const [result, setResult] = useState<ActionResult | null>(null);
   return (
     <div className="space-y-1">
       <button onClick={() => start(async () => setResult(await generateDraft(caseId, kind)))} disabled={pending} className="btn btn-primary">
-        {pending ? "Generating…" : `✦ ${label}`}
+        {pending ? `${t("Generating")}…` : `✦ ${label}`}
       </button>
       <Status result={result} />
     </div>
@@ -137,6 +140,7 @@ export function GenerateDraft({
 
 /** Runs a list of server actions one after another, with progress, then refreshes the page. */
 function useBatch() {
+  const { tm } = useT();
   const router = useRouter();
   const [progress, setProgress] = useState<string | null>(null);
   const [result, setResult] = useState<ActionResult | null>(null);
@@ -146,7 +150,7 @@ function useBatch() {
     for (const [i, s] of steps.entries()) {
       setProgress(`${i + 1}/${steps.length} · ${s.label}`);
       const r = await s.go();
-      if (!r.ok) failed.push(`${s.label}: ${r.error}`);
+      if (!r.ok) failed.push(`${s.label}: ${tm(r.error)}`);
     }
     setProgress(null);
     setResult(failed.length ? { ok: false, error: failed.join(" · ") } : { ok: true, message: done });
@@ -179,7 +183,7 @@ export function GenerateAll({
     <div className="space-y-1">
       <div className="flex flex-wrap gap-2">
         {missing.length > 0 && (
-          <button disabled={!!progress} className="btn btn-primary px-5 py-3 text-base" onClick={() => gen(missing, `${missing.length} papers generated.`)}>
+          <button disabled={!!progress} className="btn btn-primary px-5 py-3 text-base" onClick={() => gen(missing, t("{n} papers generated.").replace("{n}", String(missing.length)))}>
             {progress
               ? `${t("Generating")} ${progress}…`
               : `✦ ${missing.length === kinds.length ? t("Generate all papers") : t("Generate missing papers")} (${missing.length})`}
@@ -191,7 +195,7 @@ export function GenerateAll({
             className="btn px-4 py-3 text-sm"
             onClick={() => {
               if (approved && !window.confirm(`${approved} ${t("approved papers will need approval again. Regenerate all?")}`)) return;
-              gen(kinds, `All ${kinds.length} papers regenerated.`);
+              gen(kinds, t("All {n} papers regenerated.").replace("{n}", String(kinds.length)));
             }}
           >
             {progress && !missing.length ? `${t("Generating")} ${progress}…` : `↻ ${t("Regenerate all")} (${kinds.length})`}
@@ -213,7 +217,7 @@ export function SubmitAll({ drafts, lang }: { drafts: { id: string; label: strin
       <button
         disabled={!!progress}
         className="btn px-5 py-3 text-base"
-        onClick={() => run(drafts.map((d) => ({ label: d.label, go: () => submitForApproval(d.id) })), `${drafts.length} drafts sent for approval.`)}
+        onClick={() => run(drafts.map((d) => ({ label: d.label, go: () => submitForApproval(d.id) })), t("{n} drafts sent for approval.").replace("{n}", String(drafts.length)))}
       >
         {progress ? `${t("Sending")} ${progress}…` : `${t("Submit all for approval")} (${drafts.length}) →`}
       </button>
@@ -241,6 +245,7 @@ export function SubmitDraft({ draftId, primary = false, lang = "en" }: { draftId
 }
 
 export function DecideDraft({ draftId }: { draftId: string }) {
+  const { t } = useT();
   const [pending, start] = useTransition();
   const [comments, setComments] = useState("");
   const [result, setResult] = useState<ActionResult | null>(null);
@@ -251,16 +256,16 @@ export function DecideDraft({ draftId }: { draftId: string }) {
       <textarea
         value={comments}
         onChange={(e) => setComments(e.target.value)}
-        placeholder="Comments (required when returning)"
+        placeholder={t("Comments (required when returning)")}
         rows={2}
         className="input-glass"
       />
       <div className="flex gap-2">
         <button onClick={() => decide("approved")} disabled={pending} className="btn btn-primary">
-          Approve
+          {t("Approve")}
         </button>
         <button onClick={() => decide("returned")} disabled={pending} className="btn">
-          Return to drafter
+          {t("Return to drafter")}
         </button>
       </div>
       <Status result={result} />
@@ -269,6 +274,7 @@ export function DecideDraft({ draftId }: { draftId: string }) {
 }
 
 export function NoticeForm({ caseId }: { caseId: string }) {
+  const { lang, t } = useT();
   const [pending, start] = useTransition();
   const [result, setResult] = useState<ActionResult | null>(null);
   const [mode, setMode] = useState<"rpad" | "speed_post" | "email" | "hand">("rpad");
@@ -278,20 +284,20 @@ export function NoticeForm({ caseId }: { caseId: string }) {
     <div className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="block">
-          <span className="label">Mode</span>
+          <span className="label">{t("Mode")}</span>
           <select value={mode} onChange={(e) => setMode(e.target.value as typeof mode)} className="input-glass mt-1">
             <option value="rpad">RPAD</option>
-            <option value="speed_post">Speed Post</option>
-            <option value="email">Email</option>
-            <option value="hand">By hand</option>
+            <option value="speed_post">{t("Speed Post")}</option>
+            <option value="email">{t("Email")}</option>
+            <option value="hand">{t("By hand")}</option>
           </select>
         </label>
         <label className="block">
-          <span className="label">Tracking no.</span>
-          <input value={trackingNo} onChange={(e) => setTrackingNo(e.target.value)} className="input-glass mt-1" placeholder="Optional" />
+          <span className="label">{t("Tracking no.")}</span>
+          <input value={trackingNo} onChange={(e) => setTrackingNo(e.target.value)} className="input-glass mt-1" placeholder={t("Optional")} />
         </label>
         <label className="block">
-          <span className="label">Sent on</span>
+          <span className="label">{lang === "mr" ? "पाठवल्याची तारीख" : "Sent on"}</span>
           <input type="date" value={sentOn} max={todayIST()} onChange={(e) => setSentOn(e.target.value)} className="input-glass mt-1" />
         </label>
       </div>
@@ -300,7 +306,7 @@ export function NoticeForm({ caseId }: { caseId: string }) {
         disabled={pending}
         className="btn btn-primary"
       >
-        {pending ? "Saving…" : "Record dispatch"}
+        {pending ? t("Saving…") : t("Record dispatch")}
       </button>
       <Status result={result} />
     </div>
@@ -308,6 +314,7 @@ export function NoticeForm({ caseId }: { caseId: string }) {
 }
 
 export function MediationStart({ caseId }: { caseId: string }) {
+  const { t } = useT();
   const [pending, start] = useTransition();
   const [result, setResult] = useState<ActionResult | null>(null);
   const [authority, setAuthority] = useState("District Legal Services Authority");
@@ -316,16 +323,16 @@ export function MediationStart({ caseId }: { caseId: string }) {
     <div className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block">
-          <span className="label">Mediation authority</span>
+          <span className="label">{t("Mediation authority")}</span>
           <input value={authority} onChange={(e) => setAuthority(e.target.value)} className="input-glass mt-1" />
         </label>
         <label className="block">
-          <span className="label">Applied on</span>
+          <span className="label">{t("Applied on")}</span>
           <input type="date" value={appliedOn} max={todayIST()} onChange={(e) => setAppliedOn(e.target.value)} className="input-glass mt-1" />
         </label>
       </div>
       <button onClick={() => start(async () => setResult(await startMediation({ caseId, authority, appliedOn })))} disabled={pending} className="btn btn-primary">
-        {pending ? "Saving…" : "Record 12A application"}
+        {pending ? t("Saving…") : t("Record 12A application")}
       </button>
       <Status result={result} />
     </div>
@@ -333,6 +340,7 @@ export function MediationStart({ caseId }: { caseId: string }) {
 }
 
 export function MediationOutcome({ orgId, caseId, mediationId }: { orgId: string; caseId: string; mediationId: string }) {
+  const { t } = useT();
   const input = useRef<HTMLInputElement>(null);
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -361,19 +369,19 @@ export function MediationOutcome({ orgId, caseId, mediationId }: { orgId: string
     <div className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="block">
-          <span className="label">Outcome</span>
+          <span className="label">{t("Outcome")}</span>
           <select value={outcome} onChange={(e) => setOutcome(e.target.value as typeof outcome)} className="input-glass mt-1">
-            <option value="non_starter">Non-starter</option>
-            <option value="failed">Failed</option>
-            <option value="settled">Settled</option>
+            <option value="non_starter">{t("Non-starter")}</option>
+            <option value="failed">{t("Failed")}</option>
+            <option value="settled">{t("Settled")}</option>
           </select>
         </label>
         <label className="block">
-          <span className="label">Report date</span>
+          <span className="label">{t("Report date")}</span>
           <input type="date" value={reportDate} max={todayIST()} onChange={(e) => setReportDate(e.target.value)} className="input-glass mt-1" />
         </label>
         <div>
-          <span className="label">Mediator&apos;s report</span>
+          <span className="label">{t("Mediator's report")}</span>
           <label className="btn mt-1 w-full cursor-pointer">
             <input
               ref={input}
@@ -382,12 +390,12 @@ export function MediationOutcome({ orgId, caseId, mediationId }: { orgId: string
               className="sr-only"
               onChange={(e) => setName(e.target.files?.[0]?.name ?? null)}
             />
-            {name ? `📄 ${name.slice(0, 20)}` : "Attach…"}
+            {name ? `📄 ${name.slice(0, 20)}` : t("Attach…")}
           </label>
         </div>
       </div>
       <button onClick={onSave} disabled={busy} className="btn btn-primary">
-        {busy ? "Saving…" : "Record outcome"}
+        {busy ? t("Saving…") : t("Record outcome")}
       </button>
       <Status result={result} />
     </div>

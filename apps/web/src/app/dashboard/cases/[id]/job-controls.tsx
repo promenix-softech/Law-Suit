@@ -2,19 +2,22 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useT } from "@/components/lang-provider";
 import type { ActionResult } from "./actions";
 import { queueBundle, queueDraftPdf, queueExport } from "./job-actions";
 
 function Status({ result }: { result: ActionResult | null }) {
+  const { tm } = useT();
   if (!result) return null;
   return result.ok ? (
-    <p className="fade-up text-xs text-emerald-700 dark:text-emerald-300">✓ {result.message}</p>
+    <p className="fade-up text-xs text-emerald-700 dark:text-emerald-300">✓ {tm(result.message)}</p>
   ) : (
-    <p className="fade-up text-xs text-red-600 dark:text-red-400">{result.error}</p>
+    <p className="fade-up text-xs text-red-600 dark:text-red-400">{tm(result.error)}</p>
   );
 }
 
 export function MakePdf({ caseId, versionId }: { caseId: string; versionId: string }) {
+  const { t } = useT();
   const [pending, start] = useTransition();
   const [result, setResult] = useState<ActionResult | null>(null);
   return (
@@ -24,7 +27,7 @@ export function MakePdf({ caseId, versionId }: { caseId: string; versionId: stri
         disabled={pending}
         onClick={() => start(async () => setResult(await queueDraftPdf(caseId, versionId)))}
       >
-        {pending ? "Queueing…" : "Make PDF/A"}
+        {pending ? t("Queueing…") : t("Make PDF/A")}
       </button>
       <Status result={result} />
     </span>
@@ -32,6 +35,7 @@ export function MakePdf({ caseId, versionId }: { caseId: string; versionId: stri
 }
 
 export function ExportCase({ caseId }: { caseId: string }) {
+  const { t } = useT();
   const router = useRouter();
   const [pending, start] = useTransition();
   const [result, setResult] = useState<ActionResult | null>(null);
@@ -48,7 +52,7 @@ export function ExportCase({ caseId }: { caseId: string }) {
           })
         }
       >
-        {pending ? "Queueing…" : "⬇ Export case (ZIP)"}
+        {pending ? t("Queueing…") : `⬇ ${t("Export case (ZIP)")}`}
       </button>
       <Status result={result} />
     </span>
@@ -70,6 +74,7 @@ function exhibitMark(i: number): string {
 
 /** Pick case scans as annexures (in filing order) and queue the bundle. */
 export function BundleForm({ caseId, documents }: { caseId: string; documents: Doc[] }) {
+  const { t } = useT();
   const router = useRouter();
   const [pending, start] = useTransition();
   const [result, setResult] = useState<ActionResult | null>(null);
@@ -94,10 +99,10 @@ export function BundleForm({ caseId, documents }: { caseId: string; documents: D
                 </label>
                 {i >= 0 && (
                   <>
-                    <span className="pill pill-violet">Annexure {exhibitMark(i)}</span>
+                    <span className="pill pill-violet">{t("Annexure")} {exhibitMark(i)}</span>
                     <input
                       className="input-glass max-w-72 flex-1 py-1 text-sm"
-                      placeholder="Title, e.g. Loan agreement dated …"
+                      placeholder={t("Title, e.g. Loan agreement dated …")}
                       maxLength={120}
                       value={picked[i]!.title}
                       onChange={(e) => setTitle(d.id, e.target.value)}
@@ -109,14 +114,14 @@ export function BundleForm({ caseId, documents }: { caseId: string; documents: D
           })}
         </ul>
       ) : (
-        <p className="muted text-sm">No scans uploaded; the bundle will hold the pleadings only.</p>
+        <p className="muted text-sm">{t("No scans uploaded; the bundle will hold the pleadings only.")}</p>
       )}
       <p className="muted text-xs">
-        Needs the approved plaint and list of documents. Every page is stamped with its page number and each annexure&apos;s first page with its mark.
+        {t("Needs the approved plaint and list of documents. Every page is stamped with its page number and each annexure's first page with its mark.")}
       </p>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={includeIndex} onChange={(e) => setIncludeIndex(e.target.checked)} />
-        Add the system&apos;s index page at the front (optional — the list of documents is the index)
+        {t("Add the system's index page at the front (optional — the list of documents is the index)")}
       </label>
       <button
         className="btn btn-primary"
@@ -129,7 +134,7 @@ export function BundleForm({ caseId, documents }: { caseId: string; documents: D
           })
         }
       >
-        {pending ? "Queueing…" : "✦ Prepare e-filing bundle"}
+        {pending ? t("Queueing…") : `✦ ${t("Prepare e-filing bundle")}`}
       </button>
       <Status result={result} />
     </div>

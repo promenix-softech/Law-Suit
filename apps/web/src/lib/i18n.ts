@@ -647,7 +647,6 @@ const MR: Record<string, string> = {
   "Valid until": "वैध — पर्यंत",
   "your own office": "तुमचे स्वतःचे office",
   "No offices yet.": "अजून एकही office नाही.",
-  "Firm code": "Firm code",
   "Since": "सुरुवात",
   "New cases are refused: the scheme has not started yet.": "नवीन प्रकरणे बंद आहेत: scheme अजून सुरू झालेली नाही.",
   "New cases are refused: the scheme has ended.": "नवीन प्रकरणे बंद आहेत: scheme ची मुदत संपली आहे.",

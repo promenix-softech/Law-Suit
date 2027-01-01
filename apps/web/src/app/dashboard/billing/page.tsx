@@ -4,10 +4,11 @@ import { formatINR, gstSplit, monthlyCharge } from "@civil-suits/domain";
 import { SchemeMeters, SchemePills, UsageMonths } from "@/components/scheme-usage";
 import { TopBar } from "@/components/top-bar";
 import { istMonth, parseSlabs, SUPPLIER } from "@/lib/billing";
+import { word } from "@/lib/i18n-screens";
 import { getT } from "@/lib/lang";
 import { loadMonthlyUsage, loadOffice } from "@/lib/platform";
 import { createClient } from "@/lib/supabase/server";
-import { fmtDate, title } from "@/lib/ui";
+import { fmtDate } from "@/lib/ui";
 
 export const metadata = { title: "Billing — Civil Suits" };
 
@@ -30,7 +31,7 @@ export default async function BillingPage() {
   if (!roleNames.includes("admin") || !profile) redirect("/dashboard");
 
   const month = istMonth();
-  const { t } = await getT();
+  const { lang, t } = await getT();
   const [{ data: plans }, { data: invoices }, { data: packs }, office, usageMonths] = await Promise.all([
     supabase.from("billing_plans").select("effective_from, slabs, minimum_paise, recipient_state").lte("effective_from", month.today).order("effective_from", { ascending: false }).limit(1),
     supabase.from("invoices").select("id, invoice_no, period_start, period_end, total_paise, status, issued_at").order("issued_at", { ascending: false }).limit(24),
@@ -52,10 +53,10 @@ export default async function BillingPage() {
       <main className="w-full flex-1 lg:px-6 space-y-5 px-4 pb-16 pt-8">
         <div className="fade-up">
           <Link href="/dashboard" className="muted text-sm hover:underline">
-            ← Dashboard
+            ← {t("Dashboard")}
           </Link>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight">Billing</h1>
-          <p className="muted mt-1 text-sm">One suit pack per case, counted when its first e-filing bundle is built. Amounts computed in code.</p>
+          <h1 className="mt-2 text-3xl font-semibold tracking-tight">{t("Billing")}</h1>
+          <p className="muted mt-1 text-sm">{t("One suit pack per case, counted when its first e-filing bundle is built. Amounts computed in code.")}</p>
         </div>
 
         {office && (
@@ -82,41 +83,43 @@ export default async function BillingPage() {
 
         <div className="grid gap-5 md:grid-cols-3">
           <div className="glass-card fade-up p-6" style={{ animationDelay: "60ms" }}>
-            <p className="label">This month · {fmtDate(month.start)} – {fmtDate(month.end)}</p>
-            <p className="gradient-text mt-1 text-3xl font-semibold tracking-tight">{suitPacks} suit packs</p>
+            <p className="label">{t("This month")} · {fmtDate(month.start, lang)} – {fmtDate(month.end, lang)}</p>
+            <p className="gradient-text mt-1 text-3xl font-semibold tracking-tight">{t("{n} suit packs").replace("{n}", String(suitPacks))}</p>
             {estimate && gst ? (
               <dl className="mt-4 space-y-1 text-sm">
-                <div className="flex justify-between"><dt className="muted">Usage</dt><dd>{formatINR(estimate.usagePaise)}</dd></div>
+                <div className="flex justify-between"><dt className="muted">{t("Usage")}</dt><dd>{formatINR(estimate.usagePaise)}</dd></div>
                 {estimate.minimumTopUpPaise > 0 && (
-                  <div className="flex justify-between"><dt className="muted">Minimum top-up</dt><dd>{formatINR(estimate.minimumTopUpPaise)}</dd></div>
+                  <div className="flex justify-between"><dt className="muted">{t("Minimum top-up")}</dt><dd>{formatINR(estimate.minimumTopUpPaise)}</dd></div>
                 )}
                 <div className="flex justify-between"><dt className="muted">GST 18%</dt><dd>{formatINR(gst.total)}</dd></div>
-                <div className="flex justify-between font-semibold"><dt>Estimate</dt><dd>{formatINR(estimate.taxablePaise + gst.total)}</dd></div>
+                <div className="flex justify-between font-semibold"><dt>{t("Estimate")}</dt><dd>{formatINR(estimate.taxablePaise + gst.total)}</dd></div>
               </dl>
             ) : (
-              <p className="muted mt-3 text-sm">No plan set up yet. Promenix sets the plan after the pilot agreement.</p>
+              <p className="muted mt-3 text-sm">{t("No plan set up yet. Promenix sets the plan after the pilot agreement.")}</p>
             )}
           </div>
 
           <div className="glass-card fade-up p-6 md:col-span-2" style={{ animationDelay: "100ms" }}>
-            <p className="label">Plan</p>
+            <p className="label">{t("Plan")}</p>
             {plan && slabs ? (
               <>
                 <table className="mt-3 w-full text-sm">
                   <thead>
-                    <tr className="muted text-left text-xs"><th className="py-1">Suit packs in the month</th><th className="py-1 text-right">Rate per pack</th></tr>
+                    <tr className="muted text-left text-xs"><th className="py-1">{t("Suit packs in the month")}</th><th className="py-1 text-right">{t("Rate per pack")}</th></tr>
                   </thead>
                   <tbody>
                     {slabs.map((s, i) => (
                       <tr key={i} className="border-t border-white/20">
-                        <td className="py-1.5">{i === 0 ? 1 : (slabs[i - 1]!.upTo ?? 0) + 1}{s.upTo ? ` – ${s.upTo}` : " and above"}</td>
+                        <td className="py-1.5">{i === 0 ? 1 : (slabs[i - 1]!.upTo ?? 0) + 1}{s.upTo ? ` – ${s.upTo}` : t(" and above")}</td>
                         <td className="py-1.5 text-right">{formatINR(s.ratePaise)}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
                 <p className="muted mt-3 text-xs">
-                  Monthly minimum {formatINR(Number(plan.minimum_paise))} · from {fmtDate(plan.effective_from)} · plus GST
+                  {t("Monthly minimum {amount} · from {date} · plus GST")
+                    .replace("{amount}", formatINR(Number(plan.minimum_paise)))
+                    .replace("{date}", fmtDate(plan.effective_from, lang))}
                 </p>
               </>
             ) : (
@@ -126,21 +129,21 @@ export default async function BillingPage() {
         </div>
 
         <section className="glass-card fade-up p-6" style={{ animationDelay: "140ms" }}>
-          <h2 className="text-lg font-semibold">Invoices</h2>
+          <h2 className="text-lg font-semibold">{t("Invoices")}</h2>
           {invoices?.length ? (
             <ul className="mt-4 divide-y divide-white/20">
               {invoices.map((inv) => (
                 <li key={inv.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
                   <span className="font-medium">{inv.invoice_no}</span>
-                  <span className="muted">{fmtDate(inv.period_start)} – {fmtDate(inv.period_end)}</span>
+                  <span className="muted">{fmtDate(inv.period_start, lang)} – {fmtDate(inv.period_end, lang)}</span>
                   <span>{formatINR(Number(inv.total_paise))}</span>
-                  <span className={`pill ${STATUS_TONE[inv.status] ?? "pill-neutral"}`}>{title(inv.status)}</span>
-                  <a className="btn px-3 py-1 text-xs" href={`/dashboard/billing/invoices/${inv.id}`}>⬇ Invoice (DOCX)</a>
+                  <span className={`pill ${STATUS_TONE[inv.status] ?? "pill-neutral"}`}>{word(t, "invoice_status", inv.status)}</span>
+                  <a className="btn px-3 py-1 text-xs" href={`/dashboard/billing/invoices/${inv.id}`}>⬇ {t("Invoice")} (DOCX)</a>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="muted mt-3 text-sm">No invoices yet.</p>
+            <p className="muted mt-3 text-sm">{t("No invoices yet.")}</p>
           )}
         </section>
       </main>

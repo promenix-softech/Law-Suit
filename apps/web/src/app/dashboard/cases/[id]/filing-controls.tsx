@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useT } from "@/components/lang-provider";
 import { translator, type Lang } from "@/lib/i18n";
 import type { ActionResult } from "./actions";
 import { advanceFiling, recordFiling, recordRegistration } from "./filing-actions";
@@ -22,11 +23,12 @@ export type FilingView = {
 };
 
 function Status({ result }: { result: ActionResult | null }) {
+  const { tm } = useT();
   if (!result) return null;
   return result.ok ? (
-    <p className="fade-up text-sm text-emerald-700 dark:text-emerald-300">✓ {result.message}</p>
+    <p className="fade-up text-sm text-emerald-700 dark:text-emerald-300">✓ {tm(result.message)}</p>
   ) : (
-    <p className="fade-up text-sm text-red-600 dark:text-red-400">{result.error}</p>
+    <p className="fade-up text-sm text-red-600 dark:text-red-400">{tm(result.error)}</p>
   );
 }
 

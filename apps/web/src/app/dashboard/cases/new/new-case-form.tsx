@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import type { BankClaimForum, CourtOption } from "@civil-suits/domain";
-import { translator, type Lang } from "@/lib/i18n";
+import { messageTranslator, translator, type Lang } from "@/lib/i18n";
 import { createCase, type FormState } from "../../admin-actions";
 import { CourtPicker } from "./court-picker";
 
@@ -107,7 +107,7 @@ export function NewCaseForm({
       </div>
       {clash && <p className="text-sm text-red-600 dark:text-red-400">{t("Drafter and approver must be different people (maker–checker).")}</p>}
 
-      {state.error && <p className="text-sm text-red-600 dark:text-red-400">{t(state.error)}</p>}
+      {state.error && <p className="text-sm text-red-600 dark:text-red-400">{messageTranslator(lang)(state.error)}</p>}
       <div className="flex justify-end">
         <button disabled={pending || !!clash} className="btn btn-primary px-6 py-3">
           {pending ? t("Opening…") : t("Open case")}
