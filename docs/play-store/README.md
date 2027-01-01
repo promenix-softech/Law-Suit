@@ -19,7 +19,7 @@ phone with these settings yet.** The first build is on the owner's laptop: `buil
 - 64-bit native libraries must support 16 KB memory pages; updates without it are refused from
   **1 February 2027**. Source: https://developer.android.com/guide/practices/page-sizes.
   The field app takes in a small native library through Jetpack Compose, so check the built file
-  (`build-on-laptop.md`, step 7).
+  (`build-on-laptop.md`, step 7b).
 - A privacy policy on a public web page (not a PDF), linked in Play Console **and inside the app**.
   Source: https://support.google.com/googleplay/android-developer/answer/10144311
 - Working sign-in details for the reviewer, in English, that work from any country and need no

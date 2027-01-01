@@ -63,6 +63,18 @@ describe("Marathi UI", () => {
     expect(FIELDS.map((f) => f.label).filter((l) => !devanagari.test(mr(l)) && !SAME_IN_MARATHI.has(l))).toEqual([]);
   });
 
+  it("has Marathi for the intake's warnings and left-over steps, and for what an invoice lacks", () => {
+    const from = (f: string, re: RegExp) => [...readFileSync(join(SRC, f), "utf8").matchAll(re)].map((m) => m[1]!);
+    const texts = [
+      ...from("lib/extract/intake.ts", /warn\([^"]*"[a-z_]+", "([^"]+)"\)|warn\(key, "([^"]+)"\)/g).filter(Boolean),
+      ...from("app/dashboard/cases/new/intake-actions.ts", /(?:problems\.push\(|warning = |failed: )"([^"]+)"/g),
+      ...from("app/dashboard/platform/invoice-controls.tsx", /^ {2}(?:supplier_\w+|sac|recipient_address): "([^"]+)"/gm),
+    ];
+    expect(texts.length).toBeGreaterThan(15);
+    expect(texts.filter((x) => !devanagari.test(message(x)))).toEqual([]);
+    expect(message("Outstanding: the amount is zero.")).toContain("रक्कम शून्य");
+  });
+
   it("gives one word for one key across the dictionary files", () => {
     const seen = new Map<string, string>();
     const clash: string[] = [];
