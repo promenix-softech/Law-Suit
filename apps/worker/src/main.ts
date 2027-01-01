@@ -144,13 +144,14 @@ async function main() {
 
   // Without the converter every job would fail and use up its attempts, so wait for it first.
   while (CONVERTER && !stopping && !(await pingConverter(CONVERTER))) await sleep(1000);
-  const leftovers = await sweepJobDirs();
-  log("worker started", leftovers ? { leftoverJobDirs: leftovers } : {});
+  log("worker started");
 
   let lastSweep = 0;
   while (!stopping) {
     try {
       if (CONVERTER && !(await pingConverter(CONVERTER))) throw new Error("converter is not answering");
+      const leftovers = await sweepJobDirs();
+      if (leftovers) log("leftover job files removed", { count: leftovers });
       if (Date.now() - lastSweep > 3_600_000) {
         lastSweep = Date.now();
         await housekeeping();

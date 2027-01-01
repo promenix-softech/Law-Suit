@@ -37,6 +37,18 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @civil-suits/worker test
 
+  # The images themselves: the tests above run on the runner's own Node and tools.
+  worker-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f apps/worker/Dockerfile --target converter -t converter .
+      - run: docker build -f apps/worker/Dockerfile --target worker -t worker .
+      - name: Every converter runs without network, as its own user, on a read-only system
+        run: docker run --rm --network none --read-only --tmpfs /tmp converter sh -c "gs --version && qpdf --version && ocrmypdf --version && pdfinfo -v && soffice --version"
+      - name: The worker starts and gets as far as asking for its key
+        run: docker run --rm --read-only --tmpfs /tmp worker 2>&1 | grep "SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY_FILE"
+
   # Each role end to end: a local Supabase stack (all migrations), synthetic seed, the built app.
   e2e:
     runs-on: ubuntu-latest

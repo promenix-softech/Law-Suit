@@ -93,7 +93,7 @@
 - [x] Worker: converters run in their own process group (whole group killed on timeout), `-dSAFER` explicit, ocrmypdf `--max-image-mpixels 150`
 - [x] CI: `permissions: contents: read`; Dependabot (npm, actions, docker); `security.yml` (pnpm audit, gitleaks, no-PHP, client-secret grep, CodeQL on public repos)
 - [ ] Owner: Supabase → Auth → enable leaked-password protection; confirm public sign-ups are off
-- [ ] Worker sandbox before real data: run soffice/gs/ocrmypdf as a separate uid in bwrap/nsjail with no network and RLIMITs; per-bundle page budget (plan: 1,000) and per-job wall clock
+- [x] Worker sandbox before real data: converters as a separate user in a container with no network and limits; per-bundle page budget (1,000) and per-job wall clock (ADR 0003)
 - [x] Upload names: stored as `<ts>-<uuid>.<ext>` (13 Nov, see below)
 - [x] Atomic OCR start (15 Nov, see "Review follow-ups" below)
 
@@ -294,10 +294,17 @@ Owner's request (15 Nov): approval requests in a window of their own; more contr
 - [x] An approved plaint goes back to drafting when changed (lifecycle `approved → drafting`, migration `20261030020000`); refused once it is with the notary or the court
 - [x] Case page "Next step" card + milestone checklist (`lib/next-step.ts`, computed in code, unit-tested); dashboard: active cases, claims in progress, overdue, pipeline by stage, case age, animated counters; archived cases out of every count and queue
 - [x] Security review (FAIL → fixed, migration `20261030030000`): archived means read-only on every path, nested triggers included (an approver could decide a paper of an archived case through `apply_approval`); archiving sends papers in approval back to draft and cancels open field tasks; no approval, field upload or admin document/task write on an archived case; the plaint lock at the notary and the reopen of an approved plaint are database triggers; a corrected file is recorded only by its uploader (`uploaded_by_me`); uploaded DOCX checked from the ZIP central directory before unpacking (zip bombs, > 5 MB text, too many parts, macros / embedded objects, external links refused); paragraph scan rewritten as a linear tag pass that refuses broken nesting; sign-out on a firm mismatch re-checks the mismatch and ends only this device's session; `firm_by_code` returns the name only
-- [ ] Worker: run LibreOffice without network access and sandboxed before hand-corrected (uploaded) DOCX files are converted to PDF/A
+- [x] Worker (ADR 0003): run LibreOffice without network access and sandboxed before hand-corrected (uploaded) DOCX files are converted to PDF/A
 - [x] Re-review (PASS after two rounds): uploads inflated with a hard cap at their declared sizes (ZIP files that lie about sizes refused); a draft's case / kind / language cannot change (`20261030040000`); no new plaint once the case is with the notary (`20261030050000`)
 - [x] Applied the six migrations (`20261030000000` … `20261030050000`) to the demo DB and set the firm codes after the merge
 - [ ] Owner: Hostinger DNS → CNAME `nirmal.civilsuits` → `cname.vercel-dns.com`; remove `satyam.civilsuits.promenix.in` from the Vercel project (the owner dropped the second demo office, 6 Nov; its demo data is to be deleted from the demo DB); then Vercel env `FIRM_SUBDOMAINS=1`; Supabase redirect URLs: add `https://*.civilsuits.promenix.in/auth/set-password`
+
+## Document worker ready for a server (1 Jan 2027)
+- [x] Run for the first time in its real images against a full local stack; 69 worker tests and `local-check` (PDF/A, bundle, filing record, bulk upload, ZIP) pass on demo data. Findings and design: `docs/adr/0003-worker-sandbox-and-leases.md`
+- [x] Migration `20270101010000_worker_leases` (renewable leases, delayed retries, dead jobs closed) — **not yet applied to the live DB**; apply it before the worker starts
+- [x] Converters in their own container without network or keys; job files only in memory; health checks; install steps in `docs/runbooks/worker-server.md`
+- [x] Bulk upload: account numbers and names read from tables and letters; the demo bank files split correctly with Marathi OCR on (before: 6 groups instead of 2)
+- [ ] Owner: choose and buy the server, create the `doc-worker` key, run `deploy/worker/setup-host.sh`
 
 ## Next (Phase 1)
 - [ ] Owner: VPS for the worker (Docker), service-role key there only; run converters without network before real data

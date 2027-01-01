@@ -71,10 +71,13 @@ async function removeJobDir(dir: string) {
   const socket = converterSocket();
   // The converter's own leftovers (LibreOffice profile, OCR scratch) belong to its user.
   if (socket) await remoteClean(socket, dir).catch(() => undefined);
-  await rm(dir, { recursive: true, force: true });
+  // When the converter is down its files cannot go yet; sweepJobDirs takes them as soon as it is back.
+  await rm(dir, { recursive: true, force: true }).catch((e) => {
+    if (!socket) throw e;
+  });
 }
 
-/** At start: removes directories a killed worker left behind. One worker per job root. */
+/** Between jobs: removes what a killed worker or converter left behind. One worker per job root. */
 export async function sweepJobDirs(): Promise<number> {
   const names = (await readdir(jobRoot())).filter((n) => JOB_DIR_NAME.test(n));
   for (const n of names) await removeJobDir(join(jobRoot(), n));
@@ -134,7 +137,7 @@ export async function ocrScan(
   // bundle ends the signature anyway; the signed original stays in the case file.
   args.push("--invalidate-digital-signatures");
   if (isImage) args.push("--image-dpi", "300");
-  await run("ocrmypdf", [...args, input, output], 1_200_000);
+  await run("ocrmypdf", [...args, input, output], 3_000_000);
   return output;
 }
 

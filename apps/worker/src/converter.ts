@@ -16,7 +16,7 @@ type Request = ({ op: "run" } & ExecRequest) | { op: "clean"; dir: string } | { 
 type Response = { ok: true; result?: Omit<ExecResult, "stdout"> & { stdout: string } } | { ok: false; error: string };
 
 const MAX_REQUEST = 1024 * 1024;
-const MAX_TIMEOUT_MS = 30 * 60_000;
+const MAX_TIMEOUT_MS = 60 * 60_000;
 export const JOB_DIR_NAME = /^cs-job-[A-Za-z0-9]{6}$/;
 
 /** Only known tools, only inside one job directory of `root`. */

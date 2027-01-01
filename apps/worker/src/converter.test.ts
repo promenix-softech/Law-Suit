@@ -74,6 +74,20 @@ describe("converter over its socket", () => {
   });
 });
 
+describe("a converter that is down", () => {
+  it("does not turn a finished or failed job into another error", async () => {
+    const before = process.env.CONVERTER_SOCKET;
+    process.env.CONVERTER_SOCKET = join(tmpdir(), "no-such.sock");
+    try {
+      expect(await withTempDir(async () => "done")).toBe("done");
+      await expect(withTempDir((dir) => needsPassword(join(dir, "x.pdf")))).rejects.toBeInstanceOf(ToolError);
+    } finally {
+      if (before === undefined) delete process.env.CONVERTER_SOCKET;
+      else process.env.CONVERTER_SOCKET = before;
+    }
+  });
+});
+
 describe("files shared with the converter", () => {
   it("never reads or writes through a planted link", async () => {
     await withTempDir(async (dir) => {
