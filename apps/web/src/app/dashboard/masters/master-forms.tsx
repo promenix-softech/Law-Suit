@@ -1,16 +1,18 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { translator, type Lang, type T } from "@/lib/i18n";
+import { translator, type Lang } from "@/lib/i18n";
+import { useT } from "@/components/lang-provider";
 import type { ActionResult } from "../cases/[id]/actions";
 import { saveBranch, saveCourt } from "./actions";
 
 export type BranchRow = { id: string; bankName: string; shortCode: string; branchName: string; ifsc: string; address: string };
 export type CourtRow = { id: string; name: string; district: string; courtType: "civil" | "commercial" | "drt"; state: string };
 
-function Result({ r, t }: { r: ActionResult | null; t: T }) {
+function Result({ r }: { r: ActionResult | null }) {
+  const { tm } = useT();
   if (!r) return null;
-  return r.ok ? <p className="text-sm text-emerald-700 dark:text-emerald-300">✓ {t(r.message)}</p> : <p className="text-sm text-red-600 dark:text-red-400">{t(r.error)}</p>;
+  return r.ok ? <p className="text-sm text-emerald-700 dark:text-emerald-300">✓ {tm(r.message)}</p> : <p className="text-sm text-red-600 dark:text-red-400">{tm(r.error)}</p>;
 }
 
 const input = (label: string, value: string, set: (v: string) => void, placeholder = "", wide = false) => (
@@ -63,7 +65,7 @@ export function BranchForm({ banks, edit, lang }: { banks: { name: string; short
         >
           {pending ? t("Saving…") : edit ? t("Save branch") : `＋ ${t("Add branch")}`}
         </button>
-        <Result r={result} t={t} />
+        <Result r={result} />
       </div>
     </div>
   );
@@ -116,7 +118,7 @@ export function CourtForm({ states, edit, lang }: { states: [string, string][]; 
         >
           {pending ? t("Saving…") : edit ? t("Save court") : `＋ ${t("Add court")}`}
         </button>
-        <Result r={result} t={t} />
+        <Result r={result} />
       </div>
     </div>
   );

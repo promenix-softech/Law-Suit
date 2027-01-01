@@ -4,7 +4,6 @@ import { formatRs, maharashtraCourtFee, rupees } from "@civil-suits/domain";
 import { toPlainText } from "./model";
 import {
   buildAddressMemo,
-  buildBbeCertificate,
   buildCourtFeeLetter,
   buildEfilingSheet,
   buildListOfDocuments,
@@ -36,7 +35,7 @@ describe("standardDocuments + buildListOfDocuments", () => {
       "Photocopy of loan application form for Rs. 6,00,000/- dated 09.08.2023.",
       "Photocopy of Deed of Hypothecation of Stock and Book Debts dated 24.08.2023.",
       "Photocopy of demand notice through the Plaintiff's advocate dated 20.07.2026, with proof of dispatch.",
-      "Certificate under the Bankers' Books Evidence Act, 1891.",
+      "Certificate under the Bankers' Books Evidence Act, 2026.",
       "Account statement of loan account no. XXXXXX0041 and XXXXXX0087.",
     ]);
   });
@@ -44,6 +43,11 @@ describe("standardDocuments + buildListOfDocuments", () => {
   it("adds the 12A report for a commercial suit", () => {
     const e = standardDocuments({ ...plaintFixture, suitType: "commercial", mediation: { reportDate: "2026-10-10", outcome: "failed" } });
     expect(e.map((x) => x.title)).toContain("Section 12A mediation report dated 10.10.2026.");
+  });
+
+  it("names the 1891 Act for a list made before the 2026 Act came into force", () => {
+    const e = standardDocuments({ ...plaintFixture, filingDate: "2026-09-30" });
+    expect(e.map((x) => x.title)).toContain("Certificate under the Bankers' Books Evidence Act, 1891.");
   });
 
   it("matches the golden text with annexures A, B, C … and the total", () => {
@@ -56,15 +60,6 @@ describe("standardDocuments + buildListOfDocuments", () => {
 
   it("refuses an empty list", () => {
     expect(() => buildListOfDocuments({ ...captionFixture, entries: [] })).toThrow();
-  });
-});
-
-describe("buildBbeCertificate", () => {
-  it("matches the golden text and flags the s.2A(b)/(c) particulars", () => {
-    const t = toPlainText(buildBbeCertificate({ ...plaintFixture, place: "Nashik" }));
-    expect(t).toBe(golden("bbe_certificate.en.txt"));
-    expect(t).toContain("M/S DEMO AGRO TRADERS through its Partner KIRAN TEST PAWAR, Loan A/c No. XXXXXX0041 and XXXXXX0087");
-    expect(t).toContain("[[LEGAL_REVIEW]] Section 2A(b) and (c)");
   });
 });
 

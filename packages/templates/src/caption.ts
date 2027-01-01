@@ -29,6 +29,8 @@ export interface CaptionInput {
   court: { name: string; place: string; heading?: string | null };
   year: number;
   suitType: SuitType;
+  /** Filed under the Commercial Courts Act. An Order XXXVII suit can be one too; defaults to suitType "commercial". */
+  commercial?: boolean;
   bank: { name: string; branch: string; address?: string | null };
   /** Officer who signs and verifies for the bank; blanks are printed when unknown. */
   officer?: { name: string; designation?: string | null; age?: number | null } | null;
@@ -37,6 +39,9 @@ export interface CaptionInput {
 
 export const suitTypeOf = (c: { suit_type: SuitType | null; is_commercial: boolean }): SuitType =>
   c.suit_type ?? (c.is_commercial ? "commercial" : "ordinary");
+
+/** A commercial suit of either procedure: Section 12A, statement of truth, commercial court. */
+export const isCommercialSuit = (i: Pick<CaptionInput, "suitType" | "commercial">): boolean => i.commercial ?? i.suitType === "commercial";
 
 /** "Civil Judge Senior Division, Pune (Demo)" → "Civil Judge Senior Division" (place is printed separately). */
 export function courtTitle(name: string, district: string): string {
@@ -52,16 +57,16 @@ export const O37_INSCRIPTION = "(Under Order XXXVII of the Code of Civil Procedu
  * "Special Summary Suits", before a Junior Division court "Summary Suits"; money suits
  * likewise "Special Civil Suit" / "Regular Civil Suit".
  */
-export function suitTitle(suitType: SuitType, courtName: string): string {
+export function suitTitle(suitType: SuitType, courtName: string, commercial = suitType === "commercial"): string {
   const junior = /junior/i.test(courtName);
-  if (suitType === "commercial") return "COMMERCIAL SUIT";
+  if (commercial) return suitType === "summary_o37" ? "COMMERCIAL SUMMARY SUIT" : "COMMERCIAL SUIT";
   if (suitType === "summary_o37") return junior ? "SUMMARY SUIT" : "SPECIAL SUMMARY SUIT";
   return junior ? "REGULAR CIVIL SUIT" : "SPECIAL CIVIL SUIT";
 }
 
 /** Suit-number line, numbers left blank for the registry: "SPECIAL SUMMARY SUIT NO. __________/2026". */
-export const suitNoLine = (input: Pick<CaptionInput, "suitType" | "court" | "year">): string =>
-  `${suitTitle(input.suitType, input.court.name)} NO. ${BLANK}/${input.year}`;
+export const suitNoLine = (input: Pick<CaptionInput, "suitType" | "commercial" | "court" | "year">): string =>
+  `${suitTitle(input.suitType, input.court.name, isCommercialSuit(input))} NO. ${BLANK}/${input.year}`;
 
 /** "IN THE COURT OF CIVIL JUDGE SENIOR DIVISION PUNE, AT PUNE" (office style). */
 export function courtLine(court: CaptionInput["court"]): string {

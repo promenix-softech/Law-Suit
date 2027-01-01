@@ -1,5 +1,5 @@
 import { maharashtraCourtFee } from "./courtFee";
-import type { Paise } from "./money";
+import { rupees, type Paise } from "./money";
 
 /**
  * State-specific rules. A court belongs to a state (ISO 3166-2:IN code); its court-fee law, and
@@ -64,15 +64,29 @@ export interface CourtFeeResult {
 export function courtFeeFor(state: StateCode, claimPaise: Paise): CourtFeeResult {
   if (state === "MH") {
     const act = "Maharashtra Court-fees Act, 1959";
-    try {
-      return { feePaise: maharashtraCourtFee(claimPaise), act, note: null };
-    } catch (e) {
-      return { feePaise: null, act, note: e instanceof Error ? e.message : String(e) };
-    }
+    if (claimPaise <= 0) return { feePaise: null, act, note: "Enter the claim amount first" };
+    return { feePaise: maharashtraCourtFee(claimPaise), act, note: null };
   }
   return {
     feePaise: null,
     act: null,
-    note: `Court-fee rules for ${stateName(state)} are not configured yet [[LEGAL_REVIEW]]`,
+    note: `Not supported: court fee for ${stateName(state)}. Work it out from that State's own schedule [[LEGAL_REVIEW]]`,
   };
+}
+
+export interface VakalatnamaStamps {
+  /** Advocates' welfare fund stamp: affixed by the advocate, never charged to the client. */
+  welfarePaise: Paise;
+  courtFeePaise: Paise;
+}
+
+/**
+ * Stamps on a vakalatnama filed in a court below the High Court; null where the State's amounts
+ * are not verified.
+ * Maharashtra: welfare stamp ₹20 — Maharashtra Advocates Welfare Fund Act, 1981, s. 18(1) (Mah. 46
+ * of 2015, from 1 May 2016), affixed under s. 19(1); s. 19(2) bars recovering it from the client.
+ * Court-fee stamp ₹10 — Maharashtra Court-fees Act, Sch. II Art. 12(a).
+ */
+export function vakalatnamaStamps(state: StateCode): VakalatnamaStamps | null {
+  return state === "MH" ? { welfarePaise: rupees(20), courtFeePaise: rupees(10) } : null;
 }

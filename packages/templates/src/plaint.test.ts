@@ -96,10 +96,24 @@ describe("buildPlaint (office format)", () => {
     expect(text({ notice: null })).not.toContain("demand notice");
   });
 
+  it("commercial summary suit: Order XXXVII averments and Section 12A together", () => {
+    const t = toPlainText(buildPlaint({ ...plaintFixture, commercial: true, mediation: { reportDate: "2026-10-10", outcome: "failed" } }));
+    expect(t).toBe(golden("plaint.commercial_summary.en.txt"));
+    expect(t).toContain("COMMERCIAL SUMMARY SUIT NO.");
+    expect(t).toContain("No relief which does not fall within the ambit of Order XXXVII");
+    expect(t).toContain("pre-institution mediation under Section 12A");
+  });
+
+  it("cites the Bankers' Books Evidence Act in force on the filing date", () => {
+    expect(toPlainText(buildPlaint(plaintFixture))).toContain("Bankers' Books Evidence Act, 2026");
+    expect(toPlainText(buildPlaint({ ...plaintFixture, filingDate: "2026-09-30" }))).toContain("Bankers' Books Evidence Act, 1891");
+  });
+
   it("commercial: pleads 12A compliance and a statement of truth instead of verification", () => {
     const t = text({ suitType: "commercial", mediation: { reportDate: "2026-10-10", outcome: "failed" } });
     expect(t).toContain("Section 12A");
-    expect(t).toContain("STATEMENT OF TRUTH");
+    expect(t).toContain("verified by the Statement of Truth");
+    expect(t).not.toContain("\nVERIFICATION");
     expect(t).toContain("COMMERCIAL SUIT NO.");
     expect(text()).toContain("VERIFICATION");
     expect(text({ suitType: "commercial", mediation: null })).toContain("must not be filed without it");

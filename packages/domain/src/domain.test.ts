@@ -42,8 +42,33 @@ describe("maharashtraCourtFee", () => {
     expect(maharashtraCourtFee(rupees(20_00_000), { capPaise: rupees(30_000) })).toBe(rupees(30_000));
   });
 
-  it("refuses unverified slabs below ₹1 lakh", () => {
-    expect(() => maharashtraCourtFee(rupees(50_000))).toThrow(/LEGAL_REVIEW/);
+  // Running fee at the end of each slab, and rows of the Act's own ready reckoner.
+  it.each([
+    [1, 200],
+    [1_000, 200],
+    [1_001, 212],
+    [5_000, 680],
+    [10_000, 1_430],
+    [10_001, 1_505],
+    [20_000, 2_930],
+    [30_000, 3_930],
+    [50_000, 4_930],
+    [50_001, 5_080],
+    [55_000, 5_080],
+    [95_000, 6_280],
+    [95_001, 6_430],
+  ])("below ₹1 lakh: ₹%i → ₹%i", (amount, fee) => {
+    expect(maharashtraCourtFee(rupees(amount))).toBe(rupees(fee));
+  });
+
+  it("stops at the statutory maximum of ₹3 lakh", () => {
+    expect(maharashtraCourtFee(rupees(2_38_00_000))).toBe(rupees(2_98_830));
+    expect(maharashtraCourtFee(rupees(2_38_00_001))).toBe(rupees(3_00_000));
+    expect(maharashtraCourtFee(rupees(50_00_00_000))).toBe(rupees(3_00_000));
+  });
+
+  it("refuses a claim of nothing", () => {
+    expect(() => maharashtraCourtFee(0)).toThrow(RangeError);
   });
 
   it("rejects non-integer paise", () => {
@@ -63,6 +88,11 @@ describe("commercialCheck", () => {
     const r = commercialCheck({ specifiedValuePaise: rupees(5_00_000), lenderIsBank: true, urgentInterimRelief: true });
     expect(r.isCommercial).toBe(true);
     expect(r.needs12A).toBe(false);
+  });
+  it("a bank debt of ₹20 lakh or more is the DRT's: no commercial suit, no 12A, no route to decide", () => {
+    const check = commercialCheck({ specifiedValuePaise: rupees(20_00_000), lenderIsBank: true });
+    expect(check).toEqual({ isCommercial: false, needs12A: false, needsStatementOfTruth: false });
+    expect(suitRoute(check, "summary_suit", null).decisionPending).toBe(false);
   });
   it("below threshold is an ordinary suit", () => {
     expect(commercialCheck({ specifiedValuePaise: rupees(2_99_999), lenderIsBank: true }).isCommercial).toBe(false);
@@ -133,15 +163,30 @@ describe("formatINR", () => {
 describe("suitRoute (office forum setting)", () => {
   const big = commercialCheck({ specifiedValuePaise: rupees(11_77_480), lenderIsBank: true });
   const small = commercialCheck({ specifiedValuePaise: rupees(2_00_000), lenderIsBank: true });
-  it("summary_suit: bank claims go as Order XXXVII summary suits, no 12A, whatever the value", () => {
-    expect(suitRoute(big, "summary_suit", null)).toEqual({ suitType: "summary_o37", isCommercial: false, needs12A: false });
-    expect(suitRoute(big, "summary_suit", "commercial").suitType).toBe("summary_o37");
+  const urgent = commercialCheck({ specifiedValuePaise: rupees(11_77_480), lenderIsBank: true, urgentInterimRelief: true });
+
+  it("summary_suit from ₹3 lakh: Order XXXVII, but commercial with 12A until the advocate decides", () => {
+    const r = { suitType: "summary_o37", isCommercial: true, needs12A: true, decisionPending: true };
+    expect(suitRoute(big, "summary_suit", null)).toEqual(r);
+    expect(suitRoute(big, "summary_suit", "ordinary")).toEqual(r);
+    expect(suitRoute(urgent, "summary_suit", null).needs12A).toBe(false);
+  });
+  it("summary_suit below ₹3 lakh: a plain summary suit, nothing to decide", () => {
+    expect(suitRoute(small, "summary_suit", null)).toEqual({ suitType: "summary_o37", isCommercial: false, needs12A: false, decisionPending: false });
     expect(suitRoute(small, "summary_suit", "ordinary").suitType).toBe("ordinary");
+    expect(suitRoute(small, "summary_suit", null, "commercial").isCommercial).toBe(false);
   });
   it("commercial: ₹3 lakh and above is a commercial suit with 12A; below keeps the drafter's choice", () => {
-    expect(suitRoute(big, "commercial", "summary_o37")).toEqual({ suitType: "commercial", isCommercial: true, needs12A: true });
+    expect(suitRoute(big, "commercial", "summary_o37")).toEqual({ suitType: "commercial", isCommercial: true, needs12A: true, decisionPending: false });
     expect(suitRoute(small, "commercial", "summary_o37").suitType).toBe("summary_o37");
     expect(suitRoute(small, "commercial", "commercial").suitType).toBe("ordinary");
+  });
+  it("the advocate's decision wins over the setting; only it can drop 12A", () => {
+    for (const forum of ["summary_suit", "commercial"] as const) {
+      expect(suitRoute(big, forum, null, "commercial")).toEqual({ suitType: "commercial", isCommercial: true, needs12A: true, decisionPending: false });
+      expect(suitRoute(big, forum, null, "commercial_summary")).toEqual({ suitType: "summary_o37", isCommercial: true, needs12A: true, decisionPending: false });
+      expect(suitRoute(big, forum, null, "summary_civil")).toEqual({ suitType: "summary_o37", isCommercial: false, needs12A: false, decisionPending: false });
+    }
   });
 });
 

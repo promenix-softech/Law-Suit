@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { translator, type Lang } from "@/lib/i18n";
+import { messageTranslator, translator, type Lang } from "@/lib/i18n";
 import type { DocParagraph } from "@/lib/docx-text";
 import { loadDraftText, saveDraftText } from "./draft-text-actions";
 
@@ -170,7 +170,7 @@ function Editor({ draftId, heading, approved, lang, onClose }: { draftId: string
         >
           {saving ? `${t("Saving")}…` : t("Save as new version")}
         </button>
-        {error && <p className="w-full text-sm text-red-300">{error}</p>}
+        {error && <p className="w-full text-sm text-red-300">{messageTranslator(lang)(error)}</p>}
       </footer>
     </div>
   );

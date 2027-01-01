@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { AuthLinkForwarder } from "@/components/auth-link-forwarder";
+import { LangProvider } from "@/components/lang-provider";
 import { Spotlight } from "@/components/spotlight";
 import { getLang } from "@/lib/lang";
 import "./globals.css";
@@ -28,7 +29,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         </div>
         <Spotlight />
         <AuthLinkForwarder />
-        {children}
+        <LangProvider lang={lang}>{children}</LangProvider>
       </body>
     </html>
   );

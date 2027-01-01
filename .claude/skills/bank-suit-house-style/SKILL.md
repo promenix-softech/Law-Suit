@@ -104,7 +104,7 @@ Title line: `SUIT UNDER ORDER XXXVII OF THE CODE OF CIVIL PROCEDURE, 1908 FOR RE
 2. Per facility: need of finance, application date, sanction, purpose; documents executed as **a), b), c)** with dates; "agreed and assured to abide".
 3. Interest: rates per facility, "with monthly rests, or at such other rate … upon reset".
 4. Application cum proposal signed; terms governed by the documents.
-5. Loan account no(s).; accounts kept in the ordinary course; certified extract under the Bankers' Books Evidence Act, 1891.
+5. Loan account no(s).; accounts kept in the ordinary course; certified extract under the Bankers' Books Evidence Act in force on the filing date (`bankersBooksAct()`: 2026 Act from 1 Oct 2026).
 6. Dues: A as on date, inclusive of interest applied up to that date, jointly and severally.
 7. Default; NPA date; repeated requests ignored.
 8. Demand notice (date) — when one was sent (the originals annexed it but never pleaded it).
@@ -150,8 +150,9 @@ The office admin sets these on Office settings (`/dashboard/settings`); drafters
 get them in the papers through `office_config()`, field staff never see them, every change is in
 the audit log (`update_office_settings()`):
 - **Forum for bank claims** (`settings.forum`): `summary_suit` (default — Order XXXVII summary
-  suit in the civil court, no 12A, as the office files) or `commercial` (commercial suit with
-  Sec 12A from ₹3 lakh). Applied by `suitRoute()` whenever the claim is (re)computed.
+  suit, as the office files) or `commercial` (regular commercial suit). From ₹3 lakh the setting picks
+  only the procedure: both are commercial with Sec 12A until the case's approver records another route
+  (`cases.suit_route`, `set_suit_route()`), and under `summary_suit` the plaint waits for that decision. Applied by `suitRoute()` whenever the claim is (re)computed.
 - **Margins** (`settings.margins`): `office` (default) or `efiling_rules`.
 - **Office profile**: firm, tagline, advocate code, sanad no., address, contact, advocates,
   fee account, PAN, reference prefix, notice days (default 7) and notice fee.

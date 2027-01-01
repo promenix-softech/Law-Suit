@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useT } from "@/components/lang-provider";
 import type { ActionResult } from "../cases/[id]/actions";
 import { saveOfficeSettings } from "./actions";
 
@@ -38,32 +39,33 @@ function toInput(v: SettingsFormValues) {
 }
 
 export function SettingsForm({ initial }: { initial: SettingsFormValues }) {
+  const { t, tm } = useT();
   const [v, setV] = useState(initial);
   const [pending, start] = useTransition();
   const [result, setResult] = useState<ActionResult | null>(null);
   const field = (k: keyof SettingsFormValues, label: string, placeholder = "") => (
     <label className="block">
-      <span className="label">{label}</span>
-      <input value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} placeholder={placeholder} className="input-glass mt-1" />
+      <span className="label">{t(label)}</span>
+      <input value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} placeholder={t(placeholder)} className="input-glass mt-1" />
     </label>
   );
 
   return (
     <div className="space-y-6">
       <section className="glass-card space-y-3 p-5">
-        <h2 className="font-semibold">Drafting</h2>
+        <h2 className="font-semibold">{t("Drafting")}</h2>
         <label className="block">
-          <span className="label">Bank recovery suits are filed as</span>
+          <span className="label">{t("Bank recovery suits are filed as")}</span>
           <select value={v.forum} onChange={(e) => setV({ ...v, forum: e.target.value as SettingsFormValues["forum"] })} className="input-glass mt-1">
-            <option value="summary_suit">Order XXXVII summary suit in the civil court (office practice)</option>
-            <option value="commercial">Commercial suit with Sec 12A mediation from ₹3 lakh</option>
+            <option value="summary_suit">{t("Order XXXVII summary suit (from ₹3 lakh the advocate confirms the route on each case)")}</option>
+            <option value="commercial">{t("Commercial suit with Sec 12A mediation from ₹3 lakh")}</option>
           </select>
         </label>
         <label className="block">
-          <span className="label">Margins of court papers</span>
+          <span className="label">{t("Margins of court papers")}</span>
           <select value={v.margins} onChange={(e) => setV({ ...v, margins: e.target.value as SettingsFormValues["margins"] })} className="input-glass mt-1">
-            <option value="office">Office papers: left 1.5&quot;, right 1&quot;, top/bottom 1.26&quot;</option>
-            <option value="efiling_rules">e-Filing Rules profile: left 1.75&quot;, right 1&quot;, top/bottom 1.5&quot;</option>
+            <option value="office">{t("Office papers: left 1.5\", right 1\", top/bottom 1.26\"")}</option>
+            <option value="efiling_rules">{t("e-Filing Rules profile: left 1.75\", right 1\", top/bottom 1.5\"")}</option>
           </select>
         </label>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -73,7 +75,7 @@ export function SettingsForm({ initial }: { initial: SettingsFormValues }) {
       </section>
 
       <section className="glass-card space-y-3 p-5">
-        <h2 className="font-semibold">Office (vakalatnama, letterhead, fee letter)</h2>
+        <h2 className="font-semibold">{t("Office (vakalatnama, letterhead, fee letter)")}</h2>
         <div className="grid gap-3 sm:grid-cols-2">
           {field("firmName", "Firm name")}
           {field("firmTagline", "Tagline", "Advocates & Legal Consultants")}
@@ -85,13 +87,13 @@ export function SettingsForm({ initial }: { initial: SettingsFormValues }) {
         </div>
         {field("address", "Office address")}
         <label className="block">
-          <span className="label">Advocates named in the vakalatnama (one per line)</span>
+          <span className="label">{t("Advocates named in the vakalatnama (one per line)")}</span>
           <textarea value={v.advocates} onChange={(e) => setV({ ...v, advocates: e.target.value })} rows={4} className="input-glass mt-1" />
         </label>
       </section>
 
       <section className="glass-card space-y-3 p-5">
-        <h2 className="font-semibold">Account for court fee and charges</h2>
+        <h2 className="font-semibold">{t("Account for court fee and charges")}</h2>
         <div className="grid gap-3 sm:grid-cols-2">
           {field("accountName", "Account name")}
           {field("accountNo", "Account no.")}
@@ -104,9 +106,9 @@ export function SettingsForm({ initial }: { initial: SettingsFormValues }) {
       </section>
 
       <button onClick={() => start(async () => setResult(await saveOfficeSettings(toInput(v))))} disabled={pending} className="btn btn-primary">
-        {pending ? "Saving…" : "Save office settings"}
+        {t(pending ? "Saving…" : "Save office settings")}
       </button>
-      {result && (result.ok ? <p className="text-sm text-emerald-700 dark:text-emerald-300">✓ {result.message}</p> : <p className="text-sm text-red-600 dark:text-red-400">{result.error}</p>)}
+      {result && (result.ok ? <p className="text-sm text-emerald-700 dark:text-emerald-300">✓ {tm(result.message)}</p> : <p className="text-sm text-red-600 dark:text-red-400">{tm(result.error)}</p>)}
     </div>
   );
 }

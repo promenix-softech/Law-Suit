@@ -1,13 +1,29 @@
+[[LEGAL_REVIEW]] Advocate to confirm before the bank signs: (1) the account is kept on computer, so the Second Schedule form is used (the First Schedule form is for paper ledgers); (2) each statement is true for this account; (3) no later notification has changed the form. Delete this note from the final copy.
+
 UNION BANK OF INDIA,
 MODEL COLONY BRANCH (DEMO), NASHIK
 
-C E R T I F I C A T E
-(Under Section 2A of the Bankers' Books Evidence Act, 1891)
+Certificate annexed to the copy of the statement of account of M/S DEMO AGRO TRADERS through its Partner KIRAN TEST PAWAR, Loan A/c No. XXXXXX0041 and XXXXXX0087, for the period from __________ to __________, running into ______ pages.
 
-This is to certify that, to the best of my knowledge and belief, the computer system is operated properly and the print-out of the loan account of M/S DEMO AGRO TRADERS through its Partner KIRAN TEST PAWAR, Loan A/c No. XXXXXX0041 and XXXXXX0087, is appropriately derived from the relevant data at Union Bank of India, Model Colony Branch (Demo), Nashik (Address: Shop 0, Demo Arcade, Model Colony, Nashik 422000).
+THE SECOND SCHEDULE
+[See section 3(2) of the Bankers' Books Evidence Act, 2026]
+CERTIFICATE
 
-[[LEGAL_REVIEW]] Section 2A(b) and (c) particulars — brief description of the computer system and of the safeguards against unauthorised access and alteration, by the person in charge of the system — to be confirmed with the bank's standard certificate.
+(To be filled by the Branch Head or Office Head or such other officer of the bank duly authorised by the bank in this behalf)
 
-Date: __/__/2026
-Place: Nashik    >> Authorised Signatory
->> (Union Bank of India, Model Colony Branch (Demo), Nashik)
+I, ____________________ (Name), Son/daughter/spouse of ____________________ residing/employed at Union Bank of India, Model Colony Branch (Demo), Nashik, Shop 0, Demo Arcade, Model Colony, Nashik 422000 (Branch/Office Address) do hereby solemnly affirm and sincerely state and submit to the best of the knowledge and belief as follows:—
+
+a) the copy of the entry or information is produced from the computer system or communication device (hereinafter referred to as “the system”) being described as ______________________________ [brief particulars of the system be provided (see section 3(2)(a)];
+b) the said copy of the record was produced by the system during the period over which the said system was regularly used to create, store, or process information for the purpose of any activities regularly carried on over that period by the person having lawful control over its use;
+c) during the said period, information of the kind contained in such copy of the record or of the kind from which the information so contained is derived was regularly fed into the system in the ordinary course of the said activities;
+d) throughout the material part of the said period, the system was operating properly or, if not, then in respect of any period in which it was not operating properly or was out of operation during that part of the period, was not such as to affect the record or the accuracy of its contents;
+e) the information contained in such copy of the record reproduces or is derived from such information fed into the system in the ordinary course of the said activities;
+f) the said copy is a true copy of such entry or information and is prepared from all the relevant records, and correctly represents or appropriately derived from such record;
+g) data entry or any other operations had been performed only by authorised persons and no unauthorised alteration or change of the data is observed or detected during the relevant time;
+h) adequate safeguards were taken to transfer the data relating to such entry or the information accurately from the computer system or communication device to an identifiable removable media, including but not limited to optical or magnetic media, semiconductor memory, discs or otherwise, in any electronic or digital form, and all steps for safe storage and custody of such removable device were taken;
+i) no tampering with the system or other event which may vouch for the integrity and accuracy of the system, were observed or detected; and
+j) the network, devices, and the data contained therein are secure and equipped to meet the challenge of cyber risks or threats.
+
+Date (DD/MM/YYYY): __/__/____
+>> (Full name and signature)
+Place: Nashik    >> Official Designation

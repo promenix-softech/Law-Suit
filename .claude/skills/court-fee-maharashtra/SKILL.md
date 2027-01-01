@@ -6,10 +6,12 @@ description: Maharashtra Court-fees Act Schedule I Article 1 slab rules, DRT fee
 
 Implementation: `packages/domain/src/courtFee.ts`, `drtFee.ts`, `commercial.ts`. Tests: `domain.test.ts`.
 
-**Schedule I Art. 1**: ₹6,430 at ₹1,00,000; +₹200 per ₹10,000 (or part) up to ₹11,00,000; +₹1,200 per ₹1,00,000 (or part) above. Cap configurable (sources conflict; irrelevant below ₹20 lakh).
+**Schedule I Art. 1** (read from the State's copy of the Act, pp. 24-25; see `docs/legal-sources.md`): ₹200 up to ₹1,000; then per step or part: +₹12/₹100 to ₹5,000; +₹15/₹100 to ₹10,000; +₹75/₹500 to ₹20,000; +₹100/₹1,000 to ₹30,000; +₹100/₹2,000 to ₹50,000; +₹150/₹5,000 to ₹1,00,000; +₹200/₹10,000 to ₹11,00,000; +₹1,200/₹1,00,000 above. Maximum ₹3,00,000. The higher 2018 scale (Mah. X of 2018) is not notified: do not use it.
 
 | Claim | Fee |
 |---|---|
+| ₹10,000 | ₹1,430 |
+| ₹50,000 | ₹4,930 |
 | ₹1L | ₹6,430 |
 | ₹2L | ₹8,430 |
 | ₹3L | ₹10,430 |
@@ -26,9 +28,9 @@ The slab formula matched a court fee actually paid on a GRAS e-challan (Oct 2026
 figures are deliberately not recorded here. The claim value is the plaint's total A + B + C
 (`particularsOfClaim()`), expenses included — e.g. ₹14,25,310 dues + ₹20,000 expenses.
 
-Below ₹1 lakh: **not encoded** — throws `[[LEGAL_REVIEW]]` until slabs are verified from the statute.
+Other states: **not supported**; `courtFeeFor()` says so and returns no fee. Vakalatnama stamps (Maharashtra, below the High Court): welfare ₹20, never charged to the client; court fee ₹10.
 
-**Commercial**: bank lender + specified value (principal + interest to filing) ≥ ₹3,00,000 → commercial; Sec 12A unless urgent interim relief.
+**Commercial**: bank lender + specified value (principal + interest to filing) from ₹3,00,000 to under ₹20,00,000 → commercial; Sec 12A unless urgent interim relief. Order XXXVII does not avoid it: only the advocate's recorded decision (`cases.suit_route = summary_civil`, with a reason) does.
 
 **DRT** (Phase 4): debt ≥ ₹20 lakh; fee ₹12,000 up to ₹10 lakh, +₹1,000 per lakh or part, max ₹1,50,000.
 

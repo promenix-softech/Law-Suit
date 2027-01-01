@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { TopBar } from "@/components/top-bar";
+import { word } from "@/lib/i18n-screens";
 import { getT } from "@/lib/lang";
 import { createClient } from "@/lib/supabase/server";
 import { fmtDate, title } from "@/lib/ui";
@@ -25,7 +26,7 @@ export default async function TasksPage() {
   if (!supabase) redirect("/login");
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) redirect("/login");
-  const { t: tr } = await getT();
+  const { lang, t: tr } = await getT();
   const [{ data: profile }, { data: roles }, { data: tasks }] = await Promise.all([
     supabase.from("profiles").select("org_id, full_name, organizations(name)").eq("id", auth.user.id).single(),
     supabase.from("user_roles").select("role").eq("user_id", auth.user.id),
@@ -50,7 +51,7 @@ export default async function TasksPage() {
             ← {tr("Dashboard")}
           </Link>
           <h1 className="mt-2 text-2xl font-semibold tracking-tight">{tr("My tasks")}</h1>
-          <p className="muted text-sm">{open.length} open</p>
+          <p className="muted text-sm">{tr("{n} open").replace("{n}", String(open.length))}</p>
         </div>
 
         {open.map((t, i) => {
@@ -60,7 +61,7 @@ export default async function TasksPage() {
             <section key={t.id} className="glass-card fade-up p-5" style={{ animationDelay: `${i * 40}ms` }}>
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="text-lg font-semibold">{KIND_LABEL[t.kind] ?? title(t.kind)}</p>
+                  <p className="text-lg font-semibold">{tr(KIND_LABEL[t.kind] ?? title(t.kind))}</p>
                   <p className="muted text-sm">
                     {c?.case_no_internal}
                     {one(c?.courts ?? null)?.name ? ` · ${one(c!.courts)!.name}` : ""}
@@ -68,7 +69,7 @@ export default async function TasksPage() {
                   </p>
                 </div>
                 <span className={`pill ${overdue ? "pill-red" : t.status === "in_progress" ? "pill-amber" : "pill-neutral"}`}>
-                  {t.due_at ? `${overdue ? "Overdue · " : "Due "}${fmtDate(t.due_at)}` : title(t.status)}
+                  {t.due_at ? tr(overdue ? "Overdue · {date}" : "Due {date}").replace("{date}", fmtDate(t.due_at, lang)) : word(tr, "task_status", t.status)}
                 </span>
               </div>
               {t.instructions && <p className="mt-2 text-sm">{t.instructions}</p>}
@@ -76,17 +77,17 @@ export default async function TasksPage() {
             </section>
           );
         })}
-        {!open.length && <p className="glass-card p-5 text-sm">Nothing open. 🎉</p>}
+        {!open.length && <p className="glass-card p-5 text-sm">{tr("Nothing open.")} 🎉</p>}
 
         {closed.length > 0 && (
           <section className="glass-card p-5">
-            <p className="label">Recently done</p>
+            <p className="label">{tr("Recently done")}</p>
             <ul className="mt-2 space-y-1 text-sm">
               {closed.map((t) => (
                 <li key={t.id}>
                   {/* A closed task no longer opens its case for field staff, so only the task is listed. */}
-                  {KIND_LABEL[t.kind] ?? title(t.kind)}
-                  {t.done_at ? ` · ${fmtDate(t.done_at)}` : ""}
+                  {tr(KIND_LABEL[t.kind] ?? title(t.kind))}
+                  {t.done_at ? ` · ${fmtDate(t.done_at, lang)}` : ""}
                 </li>
               ))}
             </ul>

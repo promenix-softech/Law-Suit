@@ -1,5 +1,6 @@
 import { formatRs, rupeesInWords, type Paise } from "@civil-suits/domain";
-import { bankConstitution, caption, courtLine, suitNoLine, type CaptionInput } from "./caption";
+import { bankersBooksAct } from "./bankersBooks";
+import { bankConstitution, caption, courtLine, isCommercialSuit, suitNoLine, type CaptionInput } from "./caption";
 import { BLANK, formatDateDot, joinAnd, type OfficeProfile } from "./format";
 import { alphaMark, type Block, type DocModel } from "./model";
 import { causeOfAction, type Facility, type PlaintInput } from "./plaint";
@@ -15,10 +16,6 @@ const doc = (templateId: string, legalBasis: string, rest: Partial<DocModel> & P
   ...rest,
 });
 
-const borrowerOf = (input: CaptionInput) => {
-  const b = input.defendants[0]!;
-  return `${b.name.toUpperCase()}${b.through ? ` through its ${b.through.capacity} ${b.through.name.toUpperCase()}` : ""}`;
-};
 const accountsOf = (fs: Facility[]) => joinAnd(fs.map((f) => f.accountNo ?? BLANK));
 
 /** Address memo (pursis): the addresses in the plaint's caption are correct. Full caption. */
@@ -52,7 +49,7 @@ export interface DocumentEntry {
  * officer's ID and authority, then per facility the loan application and every executed
  * document, the demand notice, the 12A report, the BBE certificate and the account statement.
  */
-export function standardDocuments(input: Pick<PlaintInput, "facilities" | "notice" | "mediation" | "suitType">): DocumentEntry[] {
+export function standardDocuments(input: Pick<PlaintInput, "facilities" | "notice" | "mediation" | "suitType" | "commercial" | "filingDate">): DocumentEntry[] {
   const out: DocumentEntry[] = [
     { title: "Photocopy of identity proof of the authorised officer of the Plaintiff bank." },
     { title: "Photocopy of authority letter / power of attorney in favour of the authorised officer of the Plaintiff bank." },
@@ -63,9 +60,9 @@ export function standardDocuments(input: Pick<PlaintInput, "facilities" | "notic
     for (const d of f.documents ?? []) out.push({ title: `Photocopy of ${d.title}${d.date ? ` dated ${formatDateDot(d.date)}` : ""}.` });
   }
   if (input.notice) out.push({ title: `Photocopy of demand notice through the Plaintiff's advocate dated ${formatDateDot(input.notice.date)}, with proof of dispatch.` });
-  if (input.suitType === "commercial" && input.mediation) out.push({ title: `Section 12A mediation report dated ${formatDateDot(input.mediation.reportDate)}.` });
+  if (isCommercialSuit(input) && input.mediation) out.push({ title: `Section 12A mediation report dated ${formatDateDot(input.mediation.reportDate)}.` });
   out.push(
-    { title: "Certificate under the Bankers' Books Evidence Act, 1891." },
+    { title: `Certificate under the ${bankersBooksAct(input.filingDate)}.` },
     { title: `Account statement of loan account no. ${accountsOf(input.facilities)}.` },
   );
   return out;
@@ -89,31 +86,6 @@ export function buildListOfDocuments(input: CaptionInput & { entries: DocumentEn
       { kind: "para", text: `Total documents submitted on behalf of the Plaintiff: ${input.entries.length}.` },
       { kind: "lines", lines: [`PLACE: ${input.court.place.toUpperCase()}`, `DATE: __/__/${input.year}`] },
       { kind: "sign2", left: ["", "ADV. FOR PLAINTIFF"], right: ["", "PLAINTIFF"] },
-    ],
-  });
-}
-
-/**
- * Certificate for computer print-outs of the loan account, signed at the branch. Wording as the
- * office uses it; the particulars Section 2A(b) and (c) also call for are flagged.
- */
-export function buildBbeCertificate(input: CaptionInput & { facilities: Facility[]; place: string; year: number }): DocModel {
-  const { bank } = input;
-  return doc("bbe_certificate.en", "Bankers' Books Evidence Act 1891 s.2A [[LEGAL_REVIEW]] (confirm Act in force for the filing date)", {
-    layout: "letter",
-    blocks: [
-      { kind: "lines", align: "center", bold: true, lines: [`${bank.name.toUpperCase()},`, bank.branch.toUpperCase()] },
-      { kind: "lines", align: "center", bold: true, lines: ["C E R T I F I C A T E", "(Under Section 2A of the Bankers' Books Evidence Act, 1891)"] },
-      {
-        kind: "para",
-        text: `This is to certify that, to the best of my knowledge and belief, the computer system is operated properly and the print-out of the loan account of ${borrowerOf(input)}, Loan A/c No. ${accountsOf(input.facilities)}, is appropriately derived from the relevant data at ${bank.name}, ${bank.branch}${bank.address?.trim() ? ` (Address: ${bank.address.trim()})` : ""}.`,
-      },
-      {
-        kind: "para",
-        legalReview: true,
-        text: "Section 2A(b) and (c) particulars — brief description of the computer system and of the safeguards against unauthorised access and alteration, by the person in charge of the system — to be confirmed with the bank's standard certificate.",
-      },
-      { kind: "sign2", left: [`Date: __/__/${input.year}`, `Place: ${input.place}`], right: ["", "Authorised Signatory", `(${bank.name}, ${bank.branch})`] },
     ],
   });
 }
@@ -168,7 +140,7 @@ const NATIONALISED = /Act, 19(70|80)/;
 export function buildEfilingSheet(input: PlaintInput): DocModel {
   const claim = input.claim.totalPaise;
   const summary = input.suitType === "summary_o37";
-  const caseType = summary ? "Summary Suit" : input.suitType === "commercial" ? "Commercial Suit" : "Civil Suit";
+  const caseType = isCommercialSuit(input) ? (summary ? "Commercial Summary Suit" : "Commercial Suit") : summary ? "Summary Suit" : "Civil Suit";
   const constitution = bankConstitution(input.bank.name);
   const orgType = constitution && NATIONALISED.test(constitution) ? "Nationalised Banks" : BLANK;
   const amount = formatRs(claim).replace(/^Rs\. /, "").replace(/\/-$/, "");
