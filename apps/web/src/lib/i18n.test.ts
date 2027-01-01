@@ -59,6 +59,16 @@ describe("Marathi UI", () => {
     expect(messages.filter((m) => !devanagari.test(message(m.text)))).toEqual([]);
   });
 
+  it("has Marathi for every message the document worker stores", () => {
+    const dir = join(SRC, "../../worker/src");
+    const source = readdirSync(dir).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts")).map((f) => readFileSync(join(dir, f), "utf8")).join("\n");
+    // Template messages are tried with a sample in place of each ${…}.
+    const sample = (s: string) => s.replace(/\$\{name\}/g, "Annexure A").replace(/\$\{[^}]*\}/g, "7");
+    const stored = [...source.matchAll(/new JobError\(\s*(?:"([^"]+)"|`([^`]+)`)/g)].map((m) => m[1] ?? sample(m[2]!));
+    expect(stored.length).toBeGreaterThan(20);
+    expect(stored.filter((m) => !devanagari.test(message(m)))).toEqual([]);
+  });
+
   it("has Marathi for every field read from a loan file", () => {
     expect(FIELDS.map((f) => f.label).filter((l) => !devanagari.test(mr(l)) && !SAME_IN_MARATHI.has(l))).toEqual([]);
   });
