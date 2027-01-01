@@ -6,6 +6,7 @@ on:
     branches: [main, ccr-9485de6a-xyehf1]
     paths:
       - "apps/field-android/**"
+      - "apps/play-release.gradle.kts"
       - ".github/workflows/field-android.yml"
   workflow_dispatch:
 
@@ -23,7 +24,7 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.10.2"
+          gradle-version: "8.13"
       - name: Release signing key (optional)
         env:
           FIELD_KEYSTORE_B64: ${{ secrets.FIELD_KEYSTORE_B64 }}
@@ -36,6 +37,8 @@ jobs:
           fi
       - name: Build release APK (R8 minified)
         env:
+          APP_VERSION_CODE: ${{ github.run_number }}
+          APP_VERSION_NAME: 1.0.${{ github.run_number }}
           FIELD_KEYSTORE_PASSWORD: ${{ secrets.FIELD_KEYSTORE_PASSWORD }}
           FIELD_KEY_ALIAS: ${{ secrets.FIELD_KEY_ALIAS }}
           FIELD_KEY_PASSWORD: ${{ secrets.FIELD_KEY_PASSWORD }}
