@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useT } from "@/components/lang-provider";
 import type { ActionResult } from "./actions";
 import { saveParticulars, type ParticularsForm } from "./particulars-actions";
 
@@ -13,14 +14,15 @@ type Props = {
 
 /** Suit particulars the office prints in the plaint, decree and vakalatnama but scans rarely carry. */
 export function SuitParticulars({ initial, partyNames, loanNames }: Props) {
+  const { t, tm } = useT();
   const [form, setForm] = useState(initial);
   const [pending, start] = useTransition();
   const [result, setResult] = useState<ActionResult | null>(null);
   const set = <K extends keyof ParticularsForm>(k: K, v: ParticularsForm[K]) => setForm((f) => ({ ...f, [k]: v }));
   const field = (label: string, value: string, onChange: (v: string) => void, placeholder = "") => (
     <label className="block">
-      <span className="label">{label}</span>
-      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="input-glass mt-1" />
+      <span className="label">{t(label)}</span>
+      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={t(placeholder)} className="input-glass mt-1" />
     </label>
   );
 
@@ -38,7 +40,7 @@ export function SuitParticulars({ initial, partyNames, loanNames }: Props) {
 
       {form.parties.length > 0 && (
         <div className="space-y-2">
-          <p className="label">Firm or company sued through a person (&ldquo;Through its Proprietor …&rdquo;)</p>
+          <p className="label">{t("Firm or company sued through a person (“Through its Proprietor …”)")}</p>
           {form.parties.map((p, i) => (
             <div key={p.id} className="grid items-end gap-3 sm:grid-cols-3">
               <span className="text-sm">{partyNames[i]}</span>
@@ -51,8 +53,8 @@ export function SuitParticulars({ initial, partyNames, loanNames }: Props) {
 
       {form.parties.length > 0 && (
         <details className="space-y-2">
-          <summary className="label cursor-pointer">मराठी नाव व पत्ता — for the Marathi demand notice (optional)</summary>
-          <p className="muted text-xs">Type them as they should be printed. Left empty, the notice prints the name and address from the bank&apos;s file.</p>
+          <summary className="label cursor-pointer">मराठी नाव व पत्ता — {t("for the Marathi demand notice (optional)")}</summary>
+          <p className="muted text-xs">{t("Type them as they should be printed. Left empty, the notice prints the name and address from the bank's file.")}</p>
           {form.parties.map((p, i) => (
             <div key={p.id} className="grid items-end gap-3 sm:grid-cols-3" lang="mr">
               {field(`${partyNames[i]} — नाव`, p.nameMr ?? "", (v) => set("parties", form.parties.map((x, j) => (j === i ? { ...x, nameMr: v } : x))))}
@@ -74,7 +76,7 @@ export function SuitParticulars({ initial, partyNames, loanNames }: Props) {
             {field("Tenure (months)", l.tenureMonths, (v) => set("loans", form.loans.map((x, j) => (j === i ? { ...x, tenureMonths: v } : x))), "blank for cash credit")}
           </div>
           <label className="block">
-            <span className="label">Documents executed (one per line: Title | DD.MM.YYYY)</span>
+            <span className="label">{t("Documents executed (one per line: Title | DD.MM.YYYY)")}</span>
             <textarea
               value={l.executedDocs}
               onChange={(e) => set("loans", form.loans.map((x, j) => (j === i ? { ...x, executedDocs: e.target.value } : x)))}
@@ -87,9 +89,9 @@ export function SuitParticulars({ initial, partyNames, loanNames }: Props) {
       ))}
 
       <button onClick={() => start(async () => setResult(await saveParticulars(form)))} disabled={pending} className="btn btn-primary">
-        {pending ? "Saving…" : "Save particulars"}
+        {pending ? t("Saving…") : t("Save particulars")}
       </button>
-      {result && (result.ok ? <p className="text-sm text-emerald-700 dark:text-emerald-300">✓ {result.message}</p> : <p className="text-sm text-red-600 dark:text-red-400">{result.error}</p>)}
+      {result && (result.ok ? <p className="text-sm text-emerald-700 dark:text-emerald-300">✓ {tm(result.message)}</p> : <p className="text-sm text-red-600 dark:text-red-400">{tm(result.error)}</p>)}
     </div>
   );
 }

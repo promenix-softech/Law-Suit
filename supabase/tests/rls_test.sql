@@ -2889,6 +2889,27 @@ select pg_temp.expect(
   'issuing an invoice is in the office''s audit chain, by the super admin');
 rollback;
 
+-- a Marathi plaint is a second copy: only the English plaint moves the case (20270102010000)
+begin;
+insert into public.drafts (id, org_id, case_id, doc_kind, language, created_by, status, current_version) values
+  ('d0000000-0000-0000-0000-0000000000c1', '11111111-1111-1111-1111-111111111111',
+   'c0000000-0000-0000-0000-000000000001', 'plaint', 'mr', '00000000-0000-0000-0000-0000000000d1', 'in_approval', 1);
+update public.cases set status = 'in_approval', assigned_approver = '00000000-0000-0000-0000-0000000000a1'
+ where id = 'c0000000-0000-0000-0000-000000000001';
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a1');
+insert into public.approvals (org_id, draft_id, decision)
+values ('11111111-1111-1111-1111-111111111111', 'd0000000-0000-0000-0000-0000000000c1', 'approved');
+reset role;
+select pg_temp.expect((select status from public.drafts where id = 'd0000000-0000-0000-0000-0000000000c1') = 'approved',
+  'the Marathi plaint itself is approved');
+select pg_temp.expect((select status from public.cases where id = 'c0000000-0000-0000-0000-000000000001') = 'in_approval',
+  'approving the Marathi plaint does not approve the case');
+update public.cases set status = 'approved' where id = 'c0000000-0000-0000-0000-000000000001';
+update public.drafts set current_version = 2 where id = 'd0000000-0000-0000-0000-0000000000c1';
+select pg_temp.expect((select status from public.cases where id = 'c0000000-0000-0000-0000-000000000001') = 'approved',
+  'a new Marathi version does not reopen an approved case');
+rollback;
+
 select pg_temp.expect(
   not exists (select 1 from pg_tables where schemaname = 'public' and not rowsecurity),
   'RLS enabled on every public table');

@@ -4,10 +4,11 @@ import { caseDeadlines, daysBetween, formatINR, type CaseStatus, type DeadlineKi
 import { CountUp } from "@/components/count-up";
 import { TopBar } from "@/components/top-bar";
 import type { T } from "@/lib/i18n";
+import { word } from "@/lib/i18n-screens";
 import { getT } from "@/lib/lang";
 import { createClient } from "@/lib/supabase/server";
 import { STATUS_NEXT } from "@/lib/next-step";
-import { caseStatus, docLabel, fmtDate, title, todayIST } from "@/lib/ui";
+import { caseStatus, docLabel, fmtDate, todayIST } from "@/lib/ui";
 import { getViewMode } from "@/lib/view-mode";
 import { ViewToggle } from "@/components/view-toggle";
 
@@ -189,7 +190,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
       due,
       daysLeft,
       tone: daysLeft < 0 ? "red" : "amber",
-      detail: title(tk.kind),
+      detail: word(t, "task", tk.kind),
     });
   });
   alerts.sort((a, b) => (a.tone === b.tone ? a.daysLeft - b.daysLeft : a.tone === "red" ? -1 : 1));
@@ -341,7 +342,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
                     const next = c.archived_at
                       ? t("Archived")
                       : nextHearing.has(c.id) && (c.status === "filed" || c.status === "listed")
-                        ? `${t("Court date")} ${fmtDate(nextHearing.get(c.id))}`
+                        ? `${t("Court date")} ${fmtDate(nextHearing.get(c.id), lang)}`
                         : t(STATUS_NEXT[c.status as CaseStatus] ?? "");
                     // Each cell is a full-size link, so a click anywhere on the row opens the case.
                     const cell = (content: React.ReactNode, cls = "") => (
@@ -380,7 +381,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
                         {full && (
                           <td className="p-0">
                             {cell(
-                              c.archived_at ? fmtDate(c.archived_at) : `${ageDays(c.created_at)} ${t("days")}`,
+                              c.archived_at ? fmtDate(c.archived_at, lang) : `${ageDays(c.created_at)} ${t("days")}`,
                               `muted whitespace-nowrap text-right tabular-nums ${!c.archived_at && ageDays(c.created_at) > 60 && !DONE.has(c.status) ? "text-amber-600 dark:text-amber-300" : ""}`,
                             )}
                           </td>
@@ -443,7 +444,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
                           {t(DEADLINE_LABEL[a.kind])}
                           {a.detail && <span className="muted"> · {a.detail}</span>}
                         </span>
-                        <span className="muted ml-auto text-xs tabular-nums">{fmtDate(a.due)}</span>
+                        <span className="muted ml-auto text-xs tabular-nums">{fmtDate(a.due, lang)}</span>
                       </Link>
                     </li>
                   ))}
@@ -478,7 +479,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
                         <span className="muted block truncate text-sm">
                           {g.kinds
                             .slice(0, 2)
-                            .map((k) => t(docLabel(k)))
+                            .map((k) => docLabel(k, t))
                             .join(", ")}
                           {g.kinds.length > 2 && ` +${g.kinds.length - 2}`}
                         </span>
@@ -507,9 +508,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
                     href={fieldOnly ? "/dashboard/tasks" : `/dashboard/cases/${tk.case_id}`}
                     className="row-hover flex items-center justify-between gap-2 rounded-xl px-2 py-2.5"
                   >
-                    <span className="font-semibold">{title(tk.kind)}</span>
+                    <span className="font-semibold">{word(t, "task", tk.kind)}</span>
                     <span className="muted text-sm">
-                      {one(tk.cases as Rel<{ case_no_internal: string }>)?.case_no_internal} · {title(tk.status)}
+                      {one(tk.cases as Rel<{ case_no_internal: string }>)?.case_no_internal} · {word(t, "task_status", tk.status)}
                     </span>
                   </Link>
                 ))}
