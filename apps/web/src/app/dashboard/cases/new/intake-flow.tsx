@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { BankClaimForum, CourtOption } from "@civil-suits/domain";
 import { needsOwnTick, type IntakeField } from "@/lib/extract/intake";
-import { translator, type Lang, type T } from "@/lib/i18n";
+import { messageTranslator, translator, type Lang, type T } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/client";
 import { uploadName } from "@/lib/upload-name";
 import { CourtPicker } from "./court-picker";
@@ -68,6 +68,7 @@ export function IntakeFlow({
   lang?: Lang;
 }) {
   const t = translator(lang);
+  const tm = messageTranslator(lang);
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [phase, setPhase] = useState<"pick" | "reading" | "review">("pick");
@@ -120,7 +121,7 @@ export function IntakeFlow({
       const up = await createClient().storage.from("case-intake").upload(path, file, { contentType: file.type });
       if (up.error) return setError(t("Upload was not allowed. Only an admin can open cases."));
       const started = await startIntake(path);
-      if (!started.ok) return setError(t(started.error));
+      if (!started.ok) return setError(tm(started.error));
       setIntakeId(started.intakeId);
       setPhase("reading");
       for (let i = 0; i < POLL_LIMIT; i++) {
@@ -129,12 +130,12 @@ export function IntakeFlow({
         const r = await readIntake(started.intakeId);
         if (!r.ok) {
           await discardIntake(started.intakeId); // the file does not stay behind
-          setError(t(r.error));
+          setError(tm(r.error));
           setPhase("pick");
           return;
         }
         if (r.done) {
-          if (r.failed) setNotice(`${t(r.failed)} ${t("Type the values in below — the file will still be kept with the case.")}`);
+          if (r.failed) setNotice(`${tm(r.failed)} ${t("Type the values in below — the file will still be kept with the case.")}`);
           showFields(r.fields);
           return;
         }
@@ -176,7 +177,7 @@ export function IntakeFlow({
         fields: fields.map((f) => ({ key: f.key, value: values[f.key] ?? "", checked: !!ticks[f.key] })),
       });
       if (!r.ok) {
-        setError(t(r.error));
+        setError(tm(r.error));
         setFieldErrors(r.fieldErrors ?? {});
         if (r.caseId) setOpenedCaseId(r.caseId);
         return;
@@ -260,7 +261,7 @@ export function IntakeFlow({
                 disabled={!v.trim()}
                 onChange={(e) => setTicks((t) => ({ ...t, [f.key]: e.target.checked }))}
                 className="h-5 w-5 accent-violet-500"
-                aria-label={`${f.label} checked`}
+                aria-label={t("{field} checked").replace("{field}", t(f.label))}
               />
               {t("Checked")}
             </label>
@@ -296,10 +297,10 @@ export function IntakeFlow({
         {!f.asRead && <p className="muted mt-1 text-xs">{t("Not found in the file — type it if you have it.")}</p>}
         {f.problem && (
           <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
-            {t("Not accepted as read")}: {t(f.problem)}
+            {t("Not accepted as read")}: {tm(f.problem)}
           </p>
         )}
-        {fieldErrors[f.key] && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{fieldErrors[f.key]}</p>}
+        {fieldErrors[f.key] && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{tm(fieldErrors[f.key]!)}</p>}
       </div>
     );
   }

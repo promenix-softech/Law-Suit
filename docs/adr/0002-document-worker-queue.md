@@ -13,7 +13,7 @@ DOCX → PDF/A conversion, scan OCR and the e-filing bundle need LibreOffice, Gh
 - Scans and drafts live only in a per-job temp dir that is deleted afterwards; logs carry job ids, never names or text.
 - **Paths:** the service role bypasses storage RLS, so `documents.storage_path` and `draft_versions.docx_path/pdf_path` must satisfy `path_in_case()` (`{org_id}/{case_id}/…`, no `.`/`..`/empty segments), enforced by triggers; the job trigger and `complete_doc_job` re-check it, and the worker checks every download/upload again (`caseStore`).
 - **Converters** run with a minimal environment (no service key), inputs capped at 40 MB and 300 pages per annexure; only worker-authored messages reach `doc_jobs.error`.
-- **Before real data:** run converters as a separate unprivileged user/container with no outbound network (LibreOffice may fetch linked resources; Ghostscript/LibreOffice parse untrusted files).
+- **Before real data** (done in ADR 0003): run converters as a separate unprivileged user/container with no outbound network (LibreOffice may fetch linked resources; Ghostscript/LibreOffice parse untrusted files).
 
 ## Consequences
 - Same queue semantics locally and on Supabase; tested in `supabase/tests/rls_test.sql` and `apps/worker/src/*.test.ts` (real converters, skipped where not installed).

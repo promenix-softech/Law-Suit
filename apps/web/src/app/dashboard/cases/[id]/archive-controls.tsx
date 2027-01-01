@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { translator, type Lang } from "@/lib/i18n";
+import { messageTranslator, translator, type Lang } from "@/lib/i18n";
 import type { ActionResult } from "./actions";
 import { archiveCase, restoreCase } from "./archive-actions";
 
@@ -54,7 +54,7 @@ export function ArchiveCase({ caseId, caseNo, lang }: { caseId: string; caseNo: 
           {t("Cancel")}
         </button>
       </div>
-      {result && !result.ok && <p className="text-sm text-red-600 dark:text-red-400">{result.error}</p>}
+      {result && !result.ok && <p className="text-sm text-red-600 dark:text-red-400">{messageTranslator(lang)(result.error)}</p>}
     </div>
   );
 }
@@ -80,7 +80,7 @@ export function RestoreCase({ caseId, lang }: { caseId: string; lang: Lang }) {
       >
         {pending ? `${t("Restoring")}…` : `↺ ${t("Restore case")}`}
       </button>
-      {error && <span className="text-sm text-red-600 dark:text-red-400">{error}</span>}
+      {error && <span className="text-sm text-red-600 dark:text-red-400">{messageTranslator(lang)(error)}</span>}
     </span>
   );
 }

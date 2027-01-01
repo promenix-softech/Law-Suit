@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useT } from "@/components/lang-provider";
 import { translator, type Lang } from "@/lib/i18n";
 import { createOffice, type NewOfficeResult } from "../actions";
 
@@ -19,6 +20,7 @@ function suggestCode(name: string): string {
 
 export function NewOfficeForm({ lang }: { lang: Lang }) {
   const t = useMemo(() => translator(lang), [lang]);
+  const { tm } = useT();
   const router = useRouter();
   const [pending, start] = useTransition();
   const [result, setResult] = useState<NewOfficeResult | null>(null);
@@ -83,7 +85,7 @@ export function NewOfficeForm({ lang }: { lang: Lang }) {
         <button type="submit" className="btn btn-primary px-5 py-2" disabled={pending}>
           {pending ? t("Opening…") : t("Open the office")}
         </button>
-        {result && !result.ok && !result.orgId && <p className="text-sm text-red-600 dark:text-red-400">{t(result.error)}</p>}
+        {result && !result.ok && !result.orgId && <p className="text-sm text-red-600 dark:text-red-400">{tm(result.error)}</p>}
       </div>
     </form>
   );

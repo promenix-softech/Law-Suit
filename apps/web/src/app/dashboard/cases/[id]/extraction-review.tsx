@@ -3,8 +3,9 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useT } from "@/components/lang-provider";
 import { BULK_KINDS, type FieldKind } from "@/lib/extract/fields";
-import { translator, type Lang } from "@/lib/i18n";
+import { messageTranslator, translator, type Lang } from "@/lib/i18n";
 import { applyVerifiedFields, verifyField } from "./extract-actions";
 
 export type ReviewRow = {
@@ -26,12 +27,14 @@ export type ReviewRow = {
 const LOW = 0.85;
 
 function ConfidencePill({ c, invalid }: { c: number | null; invalid: boolean }) {
-  if (invalid) return <span className="pill pill-red">Invalid</span>;
+  const { t } = useT();
+  if (invalid) return <span className="pill pill-red">{t("Invalid")}</span>;
   if (c == null) return <span className="pill pill-neutral">—</span>;
   return <span className={`pill ${c >= LOW ? "pill-green" : "pill-amber"}`}>{Math.round(c * 100)}%</span>;
 }
 
 function Row({ r, caseId, canEdit, value, setValue }: { r: ReviewRow; caseId: string; canEdit: boolean; value: string; setValue: (v: string) => void }) {
+  const { t, tm } = useT();
   const router = useRouter();
   const [pending, start] = useTransition();
   const [err, setErr] = useState<string | null>(null);
@@ -47,7 +50,7 @@ function Row({ r, caseId, canEdit, value, setValue }: { r: ReviewRow; caseId: st
         </span>
         {r.documentId && (
           <Link href={`/dashboard/cases/${caseId}/documents/${r.documentId}`} className="text-xs underline">
-            source
+            {t("source")}
           </Link>
         )}
       </td>
@@ -61,12 +64,12 @@ function Row({ r, caseId, canEdit, value, setValue }: { r: ReviewRow; caseId: st
         ) : (
           <span>{r.display ?? "—"}</span>
         )}
-        {err && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{err}</p>}
+        {err && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{tm(err)}</p>}
       </td>
       <td className="px-3 py-3 text-right">
         {r.verified && value === r.initial ? (
-          <span className="pill pill-green" title={r.verifiedMethod === "bulk" ? "Confirmed with the bulk “compared with the scan” button" : undefined}>
-            Verified{r.verifiedMethod === "bulk" ? " (bulk)" : ""}
+          <span className="pill pill-green" title={r.verifiedMethod === "bulk" ? t("Confirmed with the bulk “compared with the scan” button") : undefined}>
+            {r.verifiedMethod === "bulk" ? t("Verified (bulk)") : t("Verified")}
           </span>
         ) : canEdit ? (
           <button
@@ -80,10 +83,10 @@ function Row({ r, caseId, canEdit, value, setValue }: { r: ReviewRow; caseId: st
             }
             className="btn px-3 py-1 text-xs"
           >
-            {pending ? "…" : "Verify"}
+            {pending ? "…" : t("Verify")}
           </button>
         ) : (
-          <span className="pill pill-neutral">Unverified</span>
+          <span className="pill pill-neutral">{t("Unverified")}</span>
         )}
       </td>
     </tr>
@@ -95,6 +98,7 @@ const SURE = 0.95;
 
 export function ExtractionReview({ rows, caseId, canEdit, lang }: { rows: ReviewRow[]; caseId: string; canEdit: boolean; lang: Lang }) {
   const t = translator(lang);
+  const tm = messageTranslator(lang);
   const router = useRouter();
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -114,10 +118,10 @@ export function ExtractionReview({ rows, caseId, canEdit, lang }: { rows: Review
       const failed: string[] = [];
       for (const r of sure) {
         const res = await verifyField({ caseId, fieldKey: r.key, value: r.initial, method: "bulk" });
-        if (!res.ok) failed.push(res.error);
+        if (!res.ok) failed.push(tm(res.error));
       }
       setChecked(false);
-      setMsg(failed.length ? { ok: false, text: failed.join(" · ") } : { ok: true, text: `${sure.length} values verified. Check the rest one by one.` });
+      setMsg(failed.length ? { ok: false, text: failed.join(" · ") } : { ok: true, text: t("{n} values verified. Check the rest one by one.").replace("{n}", String(sure.length)) });
       router.refresh();
     });
 
@@ -138,10 +142,10 @@ export function ExtractionReview({ rows, caseId, canEdit, lang }: { rows: Review
         <table className="w-full min-w-[720px] text-left text-sm">
           <thead>
             <tr className="label">
-              <th className="px-3 py-2 font-semibold">Field</th>
-              <th className="px-3 py-2 font-semibold">As read from document</th>
-              <th className="px-3 py-2 font-semibold">Confidence</th>
-              <th className="px-3 py-2 font-semibold">Value to use</th>
+              <th className="px-3 py-2 font-semibold">{lang === "mr" ? "माहिती" : "Field"}</th>
+              <th className="px-3 py-2 font-semibold">{t("As read from document")}</th>
+              <th className="px-3 py-2 font-semibold">{t("Confidence")}</th>
+              <th className="px-3 py-2 font-semibold">{t("Value to use")}</th>
               <th className="px-3 py-2" />
             </tr>
           </thead>
@@ -154,11 +158,11 @@ export function ExtractionReview({ rows, caseId, canEdit, lang }: { rows: Review
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <p className="muted text-sm">
-          {verified} of {rows.length} verified · amounts in ₹, dates as DD-MM-YYYY, rate in % p.a.
+          {t("{n} of {total} verified").replace("{n}", String(verified)).replace("{total}", String(rows.length))} · {t("amounts in ₹, dates as DD-MM-YYYY, rate in % p.a.")}
         </p>
         {canEdit && (
           <div className="flex items-center gap-3">
-            {msg && <span className={`text-sm ${msg.ok ? "text-emerald-600 dark:text-emerald-300" : "text-red-600 dark:text-red-400"}`}>{msg.text}</span>}
+            {msg && <span className={`text-sm ${msg.ok ? "text-emerald-600 dark:text-emerald-300" : "text-red-600 dark:text-red-400"}`}>{tm(msg.text)}</span>}
             <button
               disabled={pending || !verified}
               onClick={() =>

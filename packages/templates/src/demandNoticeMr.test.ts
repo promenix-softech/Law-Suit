@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { DemandNoticeInput } from "./demandNotice";
-import { buildDemandNoticeMr, joinVa } from "./demandNoticeMr";
+import { buildDemandNoticeMr } from "./demandNoticeMr";
+import { joinVa } from "./marathi";
 import { LEGAL_REVIEW, toPlainText } from "./model";
 import { noticeFixture, officeFixture } from "./testFixtures";
 

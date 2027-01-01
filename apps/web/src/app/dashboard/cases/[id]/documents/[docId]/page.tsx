@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { TopBar } from "@/components/top-bar";
 import { scanForInjection, stripInvisible } from "@civil-suits/domain";
 import { decryptText } from "@/lib/crypto";
+import { getT } from "@/lib/lang";
 import { createClient } from "@/lib/supabase/server";
 import { fmtDate } from "@/lib/ui";
 import { fileLabel } from "@/lib/upload-name";
@@ -15,6 +16,7 @@ const one = <T,>(v: Rel<T>): T | null => (Array.isArray(v) ? (v[0] ?? null) : v)
 /** OCR text, page by page, next to the original scan. Text is decrypted server-side only. */
 export default async function DocumentTextPage({ params }: PageProps<"/dashboard/cases/[id]/documents/[docId]">) {
   const { id, docId } = await params;
+  const { lang, t } = await getT();
   const supabase = await createClient();
   if (!supabase) redirect("/login");
   const { data: auth } = await supabase.auth.getUser();
@@ -46,16 +48,16 @@ export default async function DocumentTextPage({ params }: PageProps<"/dashboard
             ← {caseNo}
           </Link>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-            <h1 className="text-3xl font-semibold tracking-tight">OCR text</h1>
+            <h1 className="text-3xl font-semibold tracking-tight">{t("OCR text")}</h1>
             {signed?.signedUrl && (
               <a href={signed.signedUrl} target="_blank" rel="noreferrer" className="btn">
-                📄 Open original scan
+                📄 {t("Open original scan")}
               </a>
             )}
           </div>
           <p className="muted mt-1 text-sm">
-            {fileLabel(doc.storage_path)} · uploaded {fmtDate(doc.created_at)}
-            {job && ` · ${job.language === "mr-IN" ? "Marathi" : "English"} OCR, ${fmtDate(job.updated_at)}`}
+            {t(fileLabel(doc.storage_path))} · {t("uploaded {d}").replace("{d}", fmtDate(doc.created_at, lang))}
+            {job && ` · ${t(job.language === "mr-IN" ? "Marathi" : "English")} OCR, ${fmtDate(job.updated_at, lang)}`}
           </p>
         </div>
 
@@ -64,7 +66,7 @@ export default async function DocumentTextPage({ params }: PageProps<"/dashboard
           try {
             text = p.ocr_text_enc ? decryptText(p.ocr_text_enc) : "";
           } catch {
-            text = "⚠ This page could not be decrypted.";
+            text = `⚠ ${t("This page could not be decrypted.")}`;
           }
           // Prompt-injection tripwire: the page may carry text aimed at an AI (skill prompt-injection-defense).
           const scan = scanForInjection(text);
@@ -72,19 +74,18 @@ export default async function DocumentTextPage({ params }: PageProps<"/dashboard
           return (
             <section key={p.page_no} className="glass-card fade-up p-6" style={{ animationDelay: `${Math.min(i, 8) * 50}ms` }}>
               <p className="label">
-                Page {p.page_no}
-                {scan.suspicious && <span className="pill pill-red ml-2">⚠ text addressed to an AI — check the scan</span>}
-                {hidden && <span className="pill pill-amber ml-2">hidden characters</span>}
+                {t("Page")} {p.page_no}
+                {scan.suspicious && <span className="pill pill-red ml-2">⚠ {t("text addressed to an AI — check the scan")}</span>}
+                {hidden && <span className="pill pill-amber ml-2">{t("hidden characters")}</span>}
               </p>
-              <pre className="mt-3 whitespace-pre-wrap break-words font-sans text-sm leading-relaxed">{text || "(no text found)"}</pre>
+              <pre className="mt-3 whitespace-pre-wrap break-words font-sans text-sm leading-relaxed">{text || t("(no text found)")}</pre>
             </section>
           );
         })}
-        {!pages?.length && <p className="muted text-sm">No OCR text yet. Run OCR from the case page.</p>}
+        {!pages?.length && <p className="muted text-sm">{t("No OCR text yet. Run OCR from the case page.")}</p>}
 
         <p className="muted text-xs">
-          OCR text is stored encrypted and shown only to users who can see this case. Verify against the original scan before
-          relying on any figure.
+          {t("OCR text is stored encrypted and shown only to users who can see this case. Verify against the original scan before relying on any figure.")}
         </p>
       </main>
     </>

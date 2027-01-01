@@ -43,7 +43,7 @@ export default async function PlatformPage() {
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) redirect("/login");
   if (!(await isPlatformAdmin(supabase))) notFound();
-  const { t } = await getT();
+  const { lang, t } = await getT();
 
   const [{ data: profile }, { data: roles }, offices] = await Promise.all([
     supabase.from("profiles").select("full_name, organizations(name)").eq("id", auth.user.id).single(),
@@ -123,7 +123,7 @@ export default async function PlatformPage() {
                     <Mini m={o.status.seats} />
                   </td>
                   <td className="px-3 py-3 whitespace-nowrap">
-                    {o.terms?.validUntil ? fmtDate(o.terms.validUntil) : o.terms ? t("no end date") : "—"}
+                    {o.terms?.validUntil ? fmtDate(o.terms.validUntil, lang) : o.terms ? t("no end date") : "—"}
                     {o.status.daysLeft != null && o.status.validity !== "active" && (
                       <span className="muted block text-xs">
                         {o.status.daysLeft} {t("days left")}

@@ -9,7 +9,9 @@ import { buildAddressMemo, buildBbeCertificate, buildCourtFeeLetter, buildEfilin
 import { buildDemandNotice } from "./demandNotice";
 import { buildDemandNoticeMr } from "./demandNoticeMr";
 import { captionFixture, noticeFixture, officeFixture, plaintFixture } from "./testFixtures";
+import { buildPlaintMr } from "./plaintMr";
 import { buildVakalatnama } from "./vakalatnama";
+import { buildAffidavitMr, buildVakalatnamaMr } from "./vakalatnamaAffidavitMr";
 
 /** Writes the synthetic office-format suit set to docs/samples/suit-set/. Runs only with UPDATE_SAMPLES=1. */
 it.runIf(process.env.UPDATE_SAMPLES === "1")("writes the synthetic suit set as DOCX", async () => {
@@ -37,6 +39,9 @@ it.runIf(process.env.UPDATE_SAMPLES === "1")("writes the synthetic suit set as D
     ["09-efiling-data-sheet", buildEfilingSheet(plaintFixture)],
     ["00-demand-notice", buildDemandNotice(noticeFixture)],
     ["00-demand-notice-marathi", buildDemandNoticeMr(noticeFixture)],
+    ["01-plaint-summary-suit-marathi", buildPlaintMr(plaintFixture)],
+    ["03-affidavit-marathi", buildAffidavitMr(captionFixture)],
+    ["04-vakalatnama-marathi", buildVakalatnamaMr({ ...captionFixture, office: officeFixture })],
   ];
   for (const [name, d] of docs) {
     writeFileSync(new URL(`../../../docs/samples/suit-set/${name}-synthetic.docx`, import.meta.url), await renderDocx(d));

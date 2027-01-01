@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useT } from "@/components/lang-provider";
 import type { ActionResult } from "../cases/[id]/actions";
 import { inviteUser } from "./actions";
 
@@ -8,6 +9,7 @@ type Role = "admin" | "drafter" | "approver" | "field";
 
 /** Admin types a name, an email and the roles; the person gets an email to set their own password. */
 export function InviteForm({ labels }: { labels: Record<Role | "name" | "email" | "send" | "sending" | "roles", string> }) {
+  const { tm } = useT();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [roles, setRoles] = useState<Role[]>(["drafter"]);
@@ -56,9 +58,9 @@ export function InviteForm({ labels }: { labels: Record<Role | "name" | "email" 
         </button>
         {result &&
           (result.ok ? (
-            <p className="text-sm text-emerald-700 dark:text-emerald-300">✓ {result.message}</p>
+            <p className="text-sm text-emerald-700 dark:text-emerald-300">✓ {tm(result.message)}</p>
           ) : (
-            <p className="text-sm text-red-600 dark:text-red-400">{result.error}</p>
+            <p className="text-sm text-red-600 dark:text-red-400">{tm(result.error)}</p>
           ))}
       </div>
     </div>

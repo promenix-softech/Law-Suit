@@ -1,0 +1,65 @@
+# Document worker on its own server. Install steps: docs/runbooks/worker-server.md
+#   docker compose -f deploy/worker/compose.yml --env-file /etc/civil-suits/worker.env up -d --build
+name: civil-suits-worker
+
+x-hardened: &hardened
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "5" }
+
+services:
+  worker:
+    <<: *hardened
+    build: { context: ../.., dockerfile: apps/worker/Dockerfile, target: worker }
+    image: civil-suits-worker:local
+    environment:
+      SUPABASE_URL: ${SUPABASE_URL:?set SUPABASE_URL in worker.env}
+      SUPABASE_SERVICE_ROLE_KEY_FILE: /run/secrets/service_role_key
+      JOB_MAX_MINUTES: ${JOB_MAX_MINUTES:-60}
+      SHUTDOWN_SECONDS: "60"
+      EXPORT_MAX_MB: ${EXPORT_MAX_MB:-45}
+      EXPORT_KEEP_DAYS: ${EXPORT_KEEP_DAYS:-7}
+      BATCH_KEEP_DAYS: ${BATCH_KEEP_DAYS:-7}
+      INTAKE_KEEP_HOURS: ${INTAKE_KEEP_HOURS:-24}
+    secrets: [service_role_key]
+    volumes: ["jobs:/jobs", "ipc:/ipc:ro"]
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    depends_on: { converter: { condition: service_healthy } }
+    mem_limit: ${WORKER_MEMORY:-1g}
+    memswap_limit: ${WORKER_MEMORY:-1g}
+    pids_limit: 128
+    # Longer than SHUTDOWN_SECONDS, so a running job can finish or go back to the queue.
+    stop_grace_period: 90s
+
+  # Opens untrusted files: no network, no key, nothing to write but the job directory.
+  converter:
+    <<: *hardened
+    build: { context: ../.., dockerfile: apps/worker/Dockerfile, target: converter }
+    image: civil-suits-converter:local
+    network_mode: none
+    # Only to start the tools as their own user and to end them.
+    cap_add: [SETUID, SETGID, KILL]
+    volumes: ["jobs:/jobs", "ipc:/ipc"]
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    mem_limit: ${CONVERTER_MEMORY:-5g}
+    memswap_limit: ${CONVERTER_MEMORY:-5g}
+    pids_limit: 512
+    cpu_shares: 512
+    # Outlives the worker's own grace period.
+    stop_grace_period: 5s
+
+volumes:
+  # Scans and drafts of the running job. In memory only: never on the server's disk, gone at restart.
+  jobs:
+    driver_opts: { type: tmpfs, device: tmpfs, o: "size=${JOB_DIR_SIZE:-2g},uid=10001,gid=10000,mode=0750,noexec,nosuid,nodev" }
+  ipc:
+    driver_opts: { type: tmpfs, device: tmpfs, o: "size=1m,uid=0,gid=10000,mode=0750,noexec,nosuid,nodev" }
+
+secrets:
+  service_role_key:
+    file: ${SERVICE_ROLE_KEY_FILE:-/etc/civil-suits/service-role.key}
