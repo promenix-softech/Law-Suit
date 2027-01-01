@@ -2,14 +2,16 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { formatINR } from "@civil-suits/domain";
+import { formatINR, type InvoiceGap } from "@civil-suits/domain";
+import { useT } from "@/components/lang-provider";
 import { translator, type Lang } from "@/lib/i18n";
 import type { PlatformResult } from "./actions";
 import { issueInvoice, previewInvoice, saveBillingPlan, setInvoiceStatus, type DraftResult } from "./billing-actions";
 
-function Msg({ r, t }: { r: PlatformResult | { ok: false; error: string } | null; t: (s: string) => string }) {
+function Msg({ r }: { r: PlatformResult | { ok: false; error: string } | null }) {
+  const { tm } = useT();
   if (!r) return null;
-  return <p className={`text-sm ${r.ok ? "text-emerald-600 dark:text-emerald-300" : "text-red-600 dark:text-red-400"}`}>{t(r.ok ? r.message : r.error)}</p>;
+  return <p className={`text-sm ${r.ok ? "text-emerald-600 dark:text-emerald-300" : "text-red-600 dark:text-red-400"}`}>{tm(r.ok ? r.message : r.error)}</p>;
 }
 
 const rupeesText = (paise: number) => (paise / 100).toFixed(2).replace(/\.00$/, "");
@@ -20,8 +22,33 @@ export type PlanView = {
   minimumPaise: number;
   recipientGstin: string | null;
   recipientState: string;
+  recipientAddress: string | null;
   sacCode: string | null;
 };
+
+const GAP: Record<InvoiceGap, string> = {
+  supplier_gstin: "Promenix's own GSTIN. Set BILLING_SUPPLIER_GSTIN in Vercel once the registration is complete.",
+  supplier_gstin_invalid: "Promenix's GSTIN is set but not valid for Maharashtra. Correct BILLING_SUPPLIER_GSTIN in Vercel.",
+  supplier_address: "Promenix's registered address. Set BILLING_SUPPLIER_ADDRESS in Vercel.",
+  sac: "The SAC code. Ask your CA for it and save it in Prices and GST above.",
+  recipient_address: "The office's address. Save it in Prices and GST above.",
+};
+
+/** What is missing before a tax invoice can be issued, and where each thing is set. */
+export function InvoiceGaps({ gaps, t }: { gaps: InvoiceGap[]; t: (s: string) => string }) {
+  if (!gaps.length) return null;
+  return (
+    <div className="rounded-xl bg-amber-500/10 p-3 text-sm" role="status" data-testid="invoice-gaps">
+      <p className="font-semibold">{t("An invoice cannot be issued yet. Missing:")}</p>
+      <ul className="mt-1 list-disc space-y-1 pl-5">
+        {gaps.map((g) => (
+          <li key={g}>{t(GAP[g])}</li>
+        ))}
+      </ul>
+      <p className="muted mt-1 text-xs">{t("You can still work an invoice out to see its amounts.")}</p>
+    </div>
+  );
+}
 
 /** Prices of the office: per suit pack by slab, a monthly minimum, and GST details. */
 export function BillingPlanForm({ orgId, plan, today, lang }: { orgId: string; plan: PlanView | null; today: string; lang: Lang }) {
@@ -38,6 +65,7 @@ export function BillingPlanForm({ orgId, plan, today, lang }: { orgId: string; p
     gstin: plan?.recipientGstin ?? "",
     state: plan?.recipientState ?? "27",
     sac: plan?.sacCode ?? "",
+    address: plan?.recipientAddress ?? "",
   });
   const set = (k: keyof typeof f, v: string) => setF((p) => ({ ...p, [k]: v }));
   const setSlab = (i: number, k: "upTo" | "rate", v: string) => setSlabs((p) => p.map((s, j) => (j === i ? { ...s, [k]: v } : s)));
@@ -108,13 +136,18 @@ export function BillingPlanForm({ orgId, plan, today, lang }: { orgId: string; p
         <label className="block">
           <span className="label">{t("SAC code")}</span>
           <input className="input-glass mt-1" inputMode="numeric" maxLength={8} value={f.sac} onChange={(e) => set("sac", e.target.value.replace(/\D/g, ""))} />
+          <span className="muted mt-1 block text-xs">{t("An invoice cannot be issued without it.")}</span>
+        </label>
+        <label className="block">
+          <span className="label">{t("Office's address (printed on the invoice)")}</span>
+          <input className="input-glass mt-1" maxLength={300} value={f.address} onChange={(e) => set("address", e.target.value)} />
         </label>
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" className="btn btn-primary px-4 py-2" disabled={pending}>
           {pending ? t("Saving…") : t("Save prices")}
         </button>
-        <Msg r={result} t={t} />
+        <Msg r={result} />
       </div>
     </form>
   );
@@ -123,7 +156,7 @@ export function BillingPlanForm({ orgId, plan, today, lang }: { orgId: string; p
 type ManualLine = { description: string; qty: string; rate: string };
 
 /** Issues an invoice: for a month (from the prices and the suit packs counted), or written by hand. */
-export function IssueInvoiceForm({ orgId, lastMonth, today, lang }: { orgId: string; lastMonth: string; today: string; lang: Lang }) {
+export function IssueInvoiceForm({ orgId, lastMonth, today, gaps, lang }: { orgId: string; lastMonth: string; today: string; gaps: InvoiceGap[]; lang: Lang }) {
   const t = useMemo(() => translator(lang), [lang]);
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -142,6 +175,7 @@ export function IssueInvoiceForm({ orgId, lastMonth, today, lang }: { orgId: str
 
   return (
     <div className="space-y-4">
+      <InvoiceGaps gaps={draft?.ok ? draft.draft.gaps : gaps} t={t} />
       <fieldset className="flex flex-wrap gap-4 text-sm">
         <legend className="label mb-2">{t("Invoice for")}</legend>
         {(["monthly", "manual"] as const).map((k) => (
@@ -261,7 +295,7 @@ export function IssueInvoiceForm({ orgId, lastMonth, today, lang }: { orgId: str
             <button
               type="button"
               className="btn btn-primary px-4 py-2"
-              disabled={pending}
+              disabled={pending || draft.draft.gaps.length > 0}
               onClick={() => {
                 if (!window.confirm(t("Issue this invoice? Its number and amounts cannot be changed afterwards; it can only be cancelled."))) return;
                 start(async () => {
@@ -279,7 +313,7 @@ export function IssueInvoiceForm({ orgId, lastMonth, today, lang }: { orgId: str
           </div>
         </div>
       )}
-      <Msg r={result} t={t} />
+      <Msg r={result} />
     </div>
   );
 }
@@ -324,7 +358,7 @@ export function InvoiceStatusControl({ id, status, lang }: { id: string; status:
       >
         {t("Cancel invoice")}
       </button>
-      {result && !result.ok && <Msg r={result} t={t} />}
+      {result && !result.ok && <Msg r={result} />}
     </div>
   );
 }

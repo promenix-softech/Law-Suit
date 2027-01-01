@@ -9,10 +9,11 @@ import {
   monthlyInvoiceLines,
   parseRupees,
   parseSlabs,
+  type InvoiceGap,
   type InvoiceLine,
 } from "@civil-suits/domain";
 import { SUPPLIER } from "@/lib/billing";
-import { INVOICE_PREFIX, loadBillingPlans, planOn } from "@/lib/platform-billing";
+import { gapsFor, INVOICE_PREFIX, loadBillingPlans, planOn } from "@/lib/platform-billing";
 import { createClient } from "@/lib/supabase/server";
 import type { PlatformResult } from "./actions";
 
@@ -28,6 +29,7 @@ const PlanInput = z.object({
   gstin: z.string().trim().toUpperCase().max(15),
   state: z.string().trim().regex(/^(0[1-9]|[1-3][0-9])$/),
   sac: z.string().trim().max(8),
+  address: z.string().trim().max(300).default(""),
 });
 
 /** Sets the office's prices (per suit pack, by slab), monthly minimum and GST details. */
@@ -53,6 +55,7 @@ export async function saveBillingPlan(input: z.input<typeof PlanInput>): Promise
   if (v.gstin && !gstinValid(v.gstin)) return { ok: false, error: "This GSTIN is not valid. Check it, or leave it empty." };
   if (v.gstin && v.gstin.slice(0, 2) !== v.state) return { ok: false, error: "The GSTIN's first two digits must be the state code." };
   if (v.sac && !/^\d{4,8}$/.test(v.sac)) return { ok: false, error: "The SAC code is 4 to 8 digits." };
+  if (v.address && v.address.length < 5) return { ok: false, error: "Write the office's full address." };
 
   const db = await createClient();
   if (!db) return { ok: false, error: "Database is not configured." };
@@ -64,6 +67,7 @@ export async function saveBillingPlan(input: z.input<typeof PlanInput>): Promise
     p_recipient_gstin: v.gstin || null,
     p_recipient_state: v.state,
     p_sac_code: v.sac || null,
+    p_recipient_address: v.address || null,
   });
   if (error) return { ok: false, error: error.code === "42501" ? "Only the super admin can set prices." : "Could not save the plan." };
   revalidatePath(`/dashboard/platform/${v.orgId}`);
@@ -91,6 +95,8 @@ export type InvoiceDraft = {
   sgstPaise: number;
   igstPaise: number;
   totalPaise: number;
+  /** What is missing before this can be issued; empty when it can go out. */
+  gaps: InvoiceGap[];
 };
 export type DraftResult = { ok: true; draft: InvoiceDraft } | { ok: false; error: string };
 
@@ -140,6 +146,7 @@ async function draftInvoice(db: Db, input: z.infer<typeof InvoiceInput>): Promis
       sgstPaise: t.sgst,
       igstPaise: t.igst,
       totalPaise: t.totalPaise,
+      gaps: gapsFor(plan),
     },
   };
 }
@@ -162,6 +169,7 @@ export async function issueInvoice(input: z.input<typeof InvoiceInput>): Promise
   const r = await draftInvoice(db, parsed.data);
   if (!r.ok) return r;
   const d = r.draft;
+  if (d.gaps.length) return { ok: false, error: "This invoice cannot be issued yet: its GST details are not complete." };
   const { data, error } = await db.rpc("platform_issue_invoice", {
     p_org: parsed.data.orgId,
     p_prefix: INVOICE_PREFIX,
@@ -181,6 +189,7 @@ export async function issueInvoice(input: z.input<typeof InvoiceInput>): Promise
       return { ok: false, error: "This period already has an invoice. Cancel it first to issue a new one." };
     }
     if (error.code === "23505") return { ok: false, error: "Another invoice was being numbered at the same moment. Try again." };
+    if (error.message.startsWith("gst:")) return { ok: false, error: "This invoice cannot be issued yet: its GST details are not complete." };
     return { ok: false, error: "Could not issue the invoice." };
   }
   const no = (data as { invoice_no: string }[] | null)?.[0]?.invoice_no ?? "";

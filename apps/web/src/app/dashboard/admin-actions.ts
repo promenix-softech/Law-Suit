@@ -35,6 +35,7 @@ export async function createCase(_prev: FormState, form: FormData): Promise<Form
   if ("error" in made) return { error: made.error };
 
   revalidatePath("/dashboard");
+  if (!made.borrowerSaved) return { error: `Case ${v.caseNo} was opened, but the borrower could not be saved. Open it from the dashboard.` };
   redirect(`/dashboard/cases/${made.caseId}`);
 }
 

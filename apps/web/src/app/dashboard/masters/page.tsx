@@ -34,7 +34,7 @@ export default async function MastersPage() {
   });
   const banks = [...new Map(branchRows.map((b) => [b.shortCode, { name: b.bankName, shortCode: b.shortCode }])).values()];
   const courtRows: CourtRow[] = (courts ?? []).map((c) => ({ id: c.id, name: c.name, district: c.district, courtType: c.court_type, state: c.state }));
-  const states = Object.entries(STATE_NAMES) as [string, string][];
+  const states = (Object.entries(STATE_NAMES) as [string, string][]).map(([code, name]): [string, string] => [code, t(name)]);
 
   return (
     <>

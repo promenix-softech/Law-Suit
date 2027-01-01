@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
-import { financialYear, parseSlabs, type InvoiceLine, type Slab } from "@civil-suits/domain";
+import { financialYear, invoiceGaps, parseSlabs, type InvoiceGap, type InvoiceLine, type Slab } from "@civil-suits/domain";
+import { SUPPLIER } from "@/lib/billing";
 import type { createClient } from "@/lib/supabase/server";
 
 type Db = NonNullable<Awaited<ReturnType<typeof createClient>>>;
@@ -13,8 +14,19 @@ export type BillingPlan = {
   minimumPaise: number;
   recipientGstin: string | null;
   recipientState: string;
+  recipientAddress: string | null;
   sacCode: string | null;
 };
+
+/** What is still missing before an invoice can be issued under this plan. */
+export const gapsFor = (plan: BillingPlan | null): InvoiceGap[] =>
+  invoiceGaps({
+    supplierGstin: SUPPLIER.gstin,
+    supplierState: SUPPLIER.state,
+    supplierAddress: SUPPLIER.address,
+    sacCode: plan?.sacCode ?? null,
+    recipientAddress: plan?.recipientAddress ?? null,
+  });
 
 export type InvoiceRow = {
   id: string;
@@ -37,6 +49,7 @@ export type InvoiceRow = {
   /** GST details kept on the invoice when it was issued (null on invoices issued before 17 Nov). */
   recipientGstin: string | null;
   recipientState: string | null;
+  recipientAddress: string | null;
   sacCode: string | null;
   supplierGstin: string | null;
 };
@@ -56,6 +69,7 @@ export async function loadBillingPlans(db: Db, orgId: string): Promise<BillingPl
         minimumPaise: Number(p.minimum_paise),
         recipientGstin: (p.recipient_gstin as string | null) ?? null,
         recipientState: String(p.recipient_state),
+        recipientAddress: (p.recipient_address as string | null) ?? null,
         sacCode: (p.sac_code as string | null) ?? null,
       },
     ];
@@ -90,6 +104,7 @@ export async function loadInvoices(db: Db, orgId: string | null): Promise<Invoic
     issuedAt: String(r.issued_at),
     recipientGstin: (r.recipient_gstin as string | null) ?? null,
     recipientState: (r.recipient_state as string | null) ?? null,
+    recipientAddress: (r.recipient_address as string | null) ?? null,
     sacCode: (r.sac_code as string | null) ?? null,
     supplierGstin: (r.supplier_gstin as string | null) ?? null,
   }));

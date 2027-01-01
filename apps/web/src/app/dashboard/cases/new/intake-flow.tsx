@@ -3,20 +3,27 @@
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { BankClaimForum, CourtOption } from "@civil-suits/domain";
-import { needsOwnTick, type IntakeField } from "@/lib/extract/intake";
-import { translator, type Lang, type T } from "@/lib/i18n";
+import { parseAmountPaise } from "@/lib/extract/fields";
+import { intakeWarnings, matchBranch, needsOwnTick, type IntakeField, type KnownBranch } from "@/lib/extract/intake";
+import { messageTranslator, translator, type Lang, type T } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/client";
 import { uploadName } from "@/lib/upload-name";
 import { CourtPicker } from "./court-picker";
 import { discardIntake, intakeFileUrl, openCaseFromIntake, readIntake, startIntake } from "./intake-actions";
 
 type Person = { id: string; name: string };
-export type BranchOption = { id: string; label: string; ifsc: string | null; name: string };
+export type BranchOption = KnownBranch & { label: string };
 
 const MAX_BYTES = 25 * 1024 * 1024;
 const ALLOWED = ["application/pdf", "image/jpeg", "image/png"];
 const POLL_MS = 3000;
 const POLL_LIMIT = 80; // about four minutes
+/** Looks at the reading that may fail in a row (network, a busy provider) before giving up. */
+const MISSES_ALLOWED = 5;
+
+const todayIST = () => new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+
+const LOST = "The connection was lost. Try again.";
 
 const GROUPS: { title: string; keys: string[] }[] = [
   { title: "Borrower and guarantor", keys: ["borrower_name", "borrower_address", "guarantor_name", "guarantor_address"] },
@@ -30,12 +37,6 @@ const GROUPS: { title: string; keys: string[] }[] = [
   { title: "Bank", keys: ["bank_name", "branch_name", "ifsc"] },
   { title: "Documents executed", keys: ["executed_documents"] },
 ];
-
-/** Rupees as typed ("11,77,480.00") to paise, or null. Only for the court suggestion; the server re-checks every value. */
-function paiseOf(v: string | undefined): number | null {
-  const n = Number((v ?? "").replace(/[,\s₹]/g, "").replace(/^rs\.?/i, ""));
-  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : null;
-}
 
 function Confidence({ c, t }: { c: number | null; t: T }) {
   if (c == null) return null;
@@ -68,6 +69,7 @@ export function IntakeFlow({
   lang?: Lang;
 }) {
   const t = translator(lang);
+  const tm = messageTranslator(lang);
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [phase, setPhase] = useState<"pick" | "reading" | "review">("pick");
@@ -82,6 +84,7 @@ export function IntakeFlow({
   const [seconds, setSeconds] = useState(0);
   const [busy, setBusy] = useState(false);
   const [openedCaseId, setOpenedCaseId] = useState<string | null>(null);
+  const [problems, setProblems] = useState<string[]>([]);
 
   // Case details
   const [caseNo, setCaseNo] = useState(suggestedNo);
@@ -92,17 +95,19 @@ export function IntakeFlow({
   const [urgent, setUrgent] = useState(false);
 
   const byKey = useMemo(() => new Map(fields.map((f) => [f.key, f])), [fields]);
-  const claimPaise = paiseOf(values.outstanding_amount);
+  // Only for the court suggestion; the server re-checks every value.
+  const claimPaise = parseAmountPaise(values.outstanding_amount ?? "") || null;
+  const warnings = useMemo(() => intakeWarnings(values, todayIST()), [values]);
+  // The branch as read, when it is not one of the office's branches yet.
+  const branchRead = [byKey.get("branch_name")?.value, byKey.get("ifsc")?.value].filter(Boolean).join(", ");
 
   function showFields(list: IntakeField[]) {
     setFields(list);
     setValues(Object.fromEntries(list.map((f) => [f.key, f.value])));
     setTicks(Object.fromEntries(list.map((f) => [f.key, f.checked])));
-    // The branch from the file: by IFSC, else by name.
-    const ifsc = list.find((f) => f.key === "ifsc")?.value.toUpperCase();
-    const name = list.find((f) => f.key === "branch_name")?.value.toLowerCase();
-    const match = branches.find((b) => ifsc && b.ifsc?.toUpperCase() === ifsc) ?? branches.find((b) => name && b.name.toLowerCase() && name.includes(b.name.toLowerCase()));
-    if (match) setBranchId(match.id);
+    // The branch from the file: by IFSC, else by name within the same bank.
+    const read = (key: string) => list.find((f) => f.key === key)?.value;
+    setBranchId(matchBranch(branches, { ifsc: read("ifsc"), branch: read("branch_name"), bank: read("bank_name") }) ?? "");
     setPhase("review");
   }
 
@@ -120,27 +125,35 @@ export function IntakeFlow({
       const up = await createClient().storage.from("case-intake").upload(path, file, { contentType: file.type });
       if (up.error) return setError(t("Upload was not allowed. Only an admin can open cases."));
       const started = await startIntake(path);
-      if (!started.ok) return setError(t(started.error));
+      if (!started.ok) return setError(tm(started.error));
       setIntakeId(started.intakeId);
       setPhase("reading");
+      let misses = 0;
       for (let i = 0; i < POLL_LIMIT; i++) {
         await new Promise((r) => setTimeout(r, POLL_MS));
         setSeconds((i + 1) * (POLL_MS / 1000));
-        const r = await readIntake(started.intakeId);
+        // A lost connection rejects; like a busy provider, it is asked again before giving up.
+        const r = await readIntake(started.intakeId).catch(() => ({ ok: false as const, error: LOST, retry: true }));
+        if (!r.ok && r.retry && ++misses <= MISSES_ALLOWED) continue;
+        if (r.ok) misses = 0;
         if (!r.ok) {
-          await discardIntake(started.intakeId); // the file does not stay behind
-          setError(t(r.error));
+          await discardIntake(started.intakeId).catch(() => undefined); // the file does not stay behind
+          setError(tm(r.error));
           setPhase("pick");
           return;
         }
         if (r.done) {
-          if (r.failed) setNotice(`${t(r.failed)} ${t("Type the values in below — the file will still be kept with the case.")}`);
+          if (r.failed) setNotice(`${tm(r.failed)} ${t("Type the values in below — the file will still be kept with the case.")}`);
+          else if (r.warning) setNotice(tm(r.warning));
           showFields(r.fields);
           return;
         }
       }
       await discardIntake(started.intakeId);
       setError(t("The AI is taking too long. Try again in a minute, or type the case in."));
+      setPhase("pick");
+    } catch {
+      setError(t(LOST));
       setPhase("pick");
     } finally {
       setBusy(false);
@@ -154,13 +167,16 @@ export function IntakeFlow({
   }
 
   async function onStartAgain() {
-    if (intakeId) await discardIntake(intakeId);
+    if (intakeId) await discardIntake(intakeId).catch(() => undefined); // the daily sweep gets what this misses
     setIntakeId(null);
     setFields([]);
     setNotice(null);
     setError(null);
     setFieldErrors({});
     setFileName(null);
+    setBranchId("");
+    setOpenedCaseId(null);
+    setProblems([]);
     setPhase("pick");
   }
 
@@ -176,12 +192,15 @@ export function IntakeFlow({
         fields: fields.map((f) => ({ key: f.key, value: values[f.key] ?? "", checked: !!ticks[f.key] })),
       });
       if (!r.ok) {
-        setError(t(r.error));
+        setError(tm(r.error));
         setFieldErrors(r.fieldErrors ?? {});
+        setProblems(r.problems ?? []);
         if (r.caseId) setOpenedCaseId(r.caseId);
         return;
       }
       router.push(`/dashboard/cases/${r.caseId}`);
+    } catch {
+      setError(t("The connection was lost. Look on the dashboard whether the case was opened before you try again."));
     } finally {
       setBusy(false);
     }
@@ -260,7 +279,7 @@ export function IntakeFlow({
                 disabled={!v.trim()}
                 onChange={(e) => setTicks((t) => ({ ...t, [f.key]: e.target.checked }))}
                 className="h-5 w-5 accent-violet-500"
-                aria-label={`${f.label} checked`}
+                aria-label={t("{field} checked").replace("{field}", t(f.label))}
               />
               {t("Checked")}
             </label>
@@ -296,10 +315,17 @@ export function IntakeFlow({
         {!f.asRead && <p className="muted mt-1 text-xs">{t("Not found in the file — type it if you have it.")}</p>}
         {f.problem && (
           <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
-            {t("Not accepted as read")}: {t(f.problem)}
+            {t("Not accepted as read")}: {tm(f.problem)}
           </p>
         )}
-        {fieldErrors[f.key] && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{fieldErrors[f.key]}</p>}
+        {warnings
+          .filter((w) => w.key === f.key)
+          .map((w) => (
+            <p key={w.message} className="mt-1 text-xs text-amber-700 dark:text-amber-300" data-testid="intake-warning">
+              ⚠ {t(w.message)}
+            </p>
+          ))}
+        {fieldErrors[f.key] && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{tm(fieldErrors[f.key]!)}</p>}
       </div>
     );
   }
@@ -322,6 +348,11 @@ export function IntakeFlow({
       </div>
 
       <p className="rounded-xl bg-violet-500/10 p-3 text-sm" data-testid="intake-summary">
+        {warnings.length > 0 && (
+          <span className="mb-1 block font-semibold text-amber-700 dark:text-amber-300">
+            ⚠ {t("Values that do not fit together — compare them with the file")}: {warnings.length}
+          </span>
+        )}
         {t("Values filled by the AI")}: <strong>{found.length}</strong> / {fields.length} · {t("Ticked")}: <strong>{tickedCount}</strong>.
         {toTick > 0 && (
           <>
@@ -343,7 +374,7 @@ export function IntakeFlow({
       })}
 
       {missing.length > 0 && (
-        <details className="space-y-3 rounded-xl border border-current/10 p-3">
+        <details className="space-y-3 rounded-xl border border-current/10 p-3" open={missing.some((f) => fieldErrors[f.key]) || undefined}>
           <summary className="cursor-pointer text-sm font-semibold">
             {t("Not found in the file")} ({missing.length}) — {t("add them if you have them")}
           </summary>
@@ -370,6 +401,17 @@ export function IntakeFlow({
                 </option>
               ))}
             </select>
+            {!branchId && branchRead && (
+              <span className="mt-1 block text-xs text-amber-700 dark:text-amber-300" data-testid="branch-unknown">
+                {t("The branch in the file is not in your list")}: {branchRead}.{" "}
+                <a href="/dashboard/masters" target="_blank" rel="noopener" className="underline">
+                  {t("Add it in Masters")}
+                </a>{" "}
+                <button type="button" onClick={() => router.refresh()} className="underline">
+                  {t("then refresh this list")}
+                </button>
+              </span>
+            )}
           </label>
         </div>
         <CourtPicker courts={courts} claimPaise={claimPaise} urgent={urgent} officeForum={officeForum} value={courtId} onChange={setCourtId} lang={lang} />
@@ -408,6 +450,13 @@ export function IntakeFlow({
         {clash && <p className="text-sm text-red-600 dark:text-red-400">{t("Drafter and approver must be different people (maker–checker).")}</p>}
         {!borrowerOk && <p className="text-sm text-amber-700 dark:text-amber-300">{t("Check and tick the borrower's name — the case is opened in that name.")}</p>}
         {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+        {problems.length > 0 && (
+          <ul className="list-disc space-y-1 pl-5 text-sm">
+            {problems.map((p) => (
+              <li key={p}>{t(p)}</li>
+            ))}
+          </ul>
+        )}
         {openedCaseId && (
           <a href={`/dashboard/cases/${openedCaseId}`} className="btn btn-primary px-4 py-2 text-sm">
             {t("Open the case")} →

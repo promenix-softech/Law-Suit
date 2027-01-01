@@ -1,13 +1,13 @@
-import { amountInWordsINR, formatINR, type Paise } from "@civil-suits/domain";
+import { amountInWordsINR, formatINR, gstinValid, type Paise } from "@civil-suits/domain";
 import type { DocModel } from "./model";
 
 export interface TaxInvoiceInput {
-  supplier: { name: string; address: string; gstin: string | null; state: string };
+  supplier: { name: string; address: string; gstin: string; state: string };
   recipient: { name: string; address: string | null; gstin: string | null; state: string };
   invoiceNo: string;
   invoiceDate: string;
   period: { start: string; end: string };
-  sacCode: string | null;
+  sacCode: string;
   lines: { description: string; qty: number; ratePaise: Paise; amountPaise: Paise }[];
   taxablePaise: Paise;
   cgstPaise: Paise;
@@ -23,7 +23,9 @@ const d = (iso: string) => iso.slice(0, 10).split("-").reverse().join("-");
  * computed by packages/domain (billing.ts) before they reach the template.
  */
 export function buildTaxInvoice(i: TaxInvoiceInput): DocModel {
-  const intra = i.igstPaise === 0;
+  if (!gstinValid(i.supplier.gstin)) throw new RangeError("A tax invoice needs the supplier's GSTIN");
+  if (!/^\d{4,8}$/.test(i.sacCode)) throw new RangeError("A tax invoice needs the SAC");
+  const intra = i.supplier.state === i.recipient.state;
   return {
     templateId: "tax_invoice.en",
     layout: "letter",
@@ -39,7 +41,7 @@ export function buildTaxInvoice(i: TaxInvoiceInput): DocModel {
         rows: [
           ["Supplier", i.supplier.name],
           ["Address", i.supplier.address],
-          ["GSTIN", i.supplier.gstin ?? "________________"],
+          ["GSTIN", i.supplier.gstin],
           ["State code", i.supplier.state],
         ],
       },
@@ -51,7 +53,7 @@ export function buildTaxInvoice(i: TaxInvoiceInput): DocModel {
           ["GSTIN", i.recipient.gstin ?? "Unregistered"],
           ["Place of supply (state code)", i.recipient.state],
           ["Service period", `${d(i.period.start)} to ${d(i.period.end)}`],
-          ["SAC", i.sacCode ?? "________"],
+          ["SAC", i.sacCode],
         ],
       },
       {

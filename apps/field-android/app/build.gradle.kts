@@ -14,41 +14,59 @@ val supabaseUrl: String = providers.gradleProperty("fieldSupabaseUrl")
 val supabaseKey: String = providers.gradleProperty("fieldSupabaseKey")
     .orElse("sb_publishable_ZxAuBUGBaYDY7d8InA65iQ_AOxOAYad").get()
 
-// Release signing comes from CI secrets; without them the build falls back to the debug key.
-val keystorePath: String? = System.getenv("FIELD_KEYSTORE_PATH")
-val buildNumber: Int = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+// Public address of the privacy policy page; Google Play wants it reachable inside the app too.
+// Empty until the page is live: the links are then hidden.
+val privacyPolicyUrl: String = providers.gradleProperty("fieldPrivacyPolicyUrl").orElse("").get()
+if (privacyPolicyUrl.isEmpty()) logger.warn("fieldPrivacyPolicyUrl is not set: this build shows no privacy policy link.")
+
+// Store screenshots only: lets a debug build be captured. Release builds always block screenshots.
+val allowScreenshots: Boolean = providers.gradleProperty("fieldAllowScreenshots").orNull == "true"
+
+extra["releaseEnvPrefix"] = "FIELD"
+apply(from = "../../play-release.gradle.kts") // version and release signing
+
+@Suppress("UNCHECKED_CAST")
+val releaseSigning = extra["releaseSigning"] as Map<String, String>
+val appVersionCode = extra["appVersionCode"] as Int
+val appVersionName = extra["appVersionName"] as String
 
 android {
     namespace = "com.promenix.civilsuitsfield"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.promenix.civilsuitsfield"
         minSdk = 26
-        targetSdk = 35
-        versionCode = buildNumber
-        versionName = "1.0.$buildNumber"
+        targetSdk = 36
+        versionCode = appVersionCode
+        versionName = appVersionName
         buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
         buildConfigField("String", "SUPABASE_KEY", "\"$supabaseKey\"")
+        buildConfigField("String", "PRIVACY_POLICY_URL", "\"$privacyPolicyUrl\"")
+        buildConfigField("boolean", "ALLOW_SCREENSHOTS", "false")
     }
 
     signingConfigs {
-        if (keystorePath != null) {
+        if (releaseSigning.isNotEmpty()) {
             create("release") {
-                storeFile = file(keystorePath)
-                storePassword = System.getenv("FIELD_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("FIELD_KEY_ALIAS")
-                keyPassword = System.getenv("FIELD_KEY_PASSWORD")
+                storeFile = file(releaseSigning.getValue("storeFile"))
+                storePassword = releaseSigning.getValue("storePassword")
+                keyAlias = releaseSigning.getValue("keyAlias")
+                keyPassword = releaseSigning.getValue("keyPassword")
             }
         }
     }
 
     buildTypes {
+        debug {
+            buildConfigField("boolean", "ALLOW_SCREENSHOTS", "$allowScreenshots")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = if (keystorePath != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
+            // Without a key only a demo APK (assembleRelease) gets the debug key; bundleRelease stops.
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 

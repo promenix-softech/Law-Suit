@@ -198,6 +198,12 @@ test("the super admin sets prices, issues an invoice, records payment and cancel
   await superAdmin.getByLabel("State code (place of supply)").fill("27");
   await superAdmin.getByRole("button", { name: "Save prices" }).click();
   await expect(superAdmin.getByText("Billing plan saved.")).toBeVisible();
+  // Without the SAC and the office's address an invoice cannot go out, and the page says so.
+  await expect(superAdmin.getByTestId("invoice-gaps")).toContainText("The SAC code.");
+  await superAdmin.getByLabel("SAC code").fill("998213");
+  await superAdmin.getByLabel("Office's address (printed on the invoice)").fill("Synthetic address, Pune");
+  await superAdmin.getByRole("button", { name: "Save prices" }).click();
+  await expect(superAdmin.getByTestId("invoice-gaps")).toHaveCount(0);
 
   // A hand-written invoice, worked out by the system before it is issued.
   await superAdmin.getByRole("radio", { name: /Written by hand/ }).check();

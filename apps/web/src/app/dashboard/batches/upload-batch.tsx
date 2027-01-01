@@ -2,6 +2,8 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { FilePicker } from "@/components/file-picker";
+import { useT } from "@/components/lang-provider";
 import { createClient } from "@/lib/supabase/client";
 import { createBatch, type ActionResult } from "./actions";
 
@@ -16,6 +18,8 @@ async function sha256Hex(file: File): Promise<string> {
 export function UploadBatch({ orgId }: { orgId: string }) {
   const input = useRef<HTMLInputElement>(null);
   const router = useRouter();
+  const { t, tm } = useT();
+  const [fileName, setFileName] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ActionResult | null>(null);
 
@@ -34,6 +38,7 @@ export function UploadBatch({ orgId }: { orgId: string }) {
       if (error) return setResult({ ok: false, error: "Upload not allowed." });
       setResult(await createBatch({ id, path, sha256: await sha256Hex(file) }));
       if (input.current) input.current.value = "";
+      setFileName("");
       router.refresh();
     } finally {
       setBusy(false);
@@ -43,16 +48,16 @@ export function UploadBatch({ orgId }: { orgId: string }) {
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
-        <input ref={input} type="file" accept="application/pdf" className="text-sm" />
+        <FilePicker inputRef={input} accept="application/pdf" label={t("Choose PDF…")} fileName={fileName} onPick={setFileName} />
         <button className="btn btn-primary" disabled={busy} onClick={onUpload}>
-          {busy ? "Uploading…" : "⬆ Upload bulk scan"}
+          {busy ? t("Uploading…") : `⬆ ${t("Upload bulk scan")}`}
         </button>
       </div>
       {result &&
         (result.ok ? (
-          <p className="fade-up text-sm text-emerald-700 dark:text-emerald-300">✓ {result.message}</p>
+          <p className="fade-up text-sm text-emerald-700 dark:text-emerald-300">✓ {tm(result.message)}</p>
         ) : (
-          <p className="fade-up text-sm text-red-600 dark:text-red-400">{result.error}</p>
+          <p className="fade-up text-sm text-red-600 dark:text-red-400">{tm(result.error)}</p>
         ))}
     </div>
   );

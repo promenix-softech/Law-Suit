@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { signOut } from "@/app/login/actions";
+import { word } from "@/lib/i18n-screens";
 import { getT } from "@/lib/lang";
 import { CommandPalette } from "./command-palette";
 import { LangToggle } from "./lang-toggle";
@@ -31,7 +32,7 @@ export async function TopBar({ org, name, roles }: { org?: string | null; name?:
           <LangToggle lang={lang} />
           <div className="hidden text-right sm:block">
             <p className="text-sm font-medium leading-tight">{name}</p>
-            <p className="muted text-xs capitalize leading-tight">{roles.join(" · ") || t("no role")}</p>
+            <p className="muted text-xs capitalize leading-tight">{roles.map((r) => word(t, "role", r, r)).join(" · ") || t("no role")}</p>
           </div>
           <span className="grid h-9 w-9 place-items-center rounded-full bg-white/40 text-xs font-semibold ring-1 ring-white/50 dark:bg-white/10 dark:ring-white/10">
             {initials}

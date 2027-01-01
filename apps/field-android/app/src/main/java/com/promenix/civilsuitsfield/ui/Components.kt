@@ -33,12 +33,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -47,6 +52,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -63,6 +69,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -72,6 +79,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.promenix.civilsuitsfield.BuildConfig
 import com.promenix.civilsuitsfield.R
 import kotlinx.coroutines.delay
 import kotlin.math.cos
@@ -80,7 +88,10 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
 
-/** Night background with slowly drifting brand-colour glows. */
+/**
+ * Night background with slowly drifting brand-colour glows. The background fills the whole window;
+ * the content stays clear of side cutouts and side navigation bars (landscape, foldables).
+ */
 @Composable
 fun AuroraBackground(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val drift = rememberInfiniteTransition(label = "aurora")
@@ -102,7 +113,8 @@ fun AuroraBackground(modifier: Modifier = Modifier, content: @Composable BoxScop
                 glow(Palette.Blue.copy(alpha = 0.42f), Offset(w * (0.1f + 0.6f * a), h * (0.12f + 0.08f * b)), w * 0.8f)
                 glow(Palette.Sky.copy(alpha = 0.22f), Offset(w * (0.9f - 0.5f * b), h * (0.55f + 0.1f * c)), w * 0.7f)
                 glow(Palette.Violet.copy(alpha = 0.18f), Offset(w * (0.2f + 0.5f * c), h * (0.92f - 0.1f * a)), w * 0.75f)
-            },
+            }
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
         content = content,
     )
 }
@@ -220,6 +232,16 @@ fun Field(
             unfocusedContainerColor = Color(0x08FFFFFF),
         ),
     )
+}
+
+/** Opens the public privacy policy in the browser; hidden in builds without an address. */
+@Composable
+fun PrivacyPolicyLink(modifier: Modifier = Modifier) {
+    if (BuildConfig.PRIVACY_POLICY_URL.isEmpty()) return
+    val browser = LocalUriHandler.current
+    TextButton(onClick = { runCatching { browser.openUri(BuildConfig.PRIVACY_POLICY_URL) } }, modifier = modifier) {
+        Text("Privacy policy", color = Palette.Sky, fontSize = 13.sp)
+    }
 }
 
 @Composable

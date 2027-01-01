@@ -7,6 +7,7 @@ import { startExtraction, startOcr } from "./ocr-actions";
 import {
   buildAddressMemo,
   buildAffidavit,
+  buildAffidavitMr,
   buildBbeCertificate,
   buildCourtFeeLetter,
   buildDemandNotice,
@@ -17,7 +18,9 @@ import {
   buildListOfDocuments,
   buildOriginalApplication,
   buildPlaint,
+  buildPlaintMr,
   buildVakalatnama,
+  buildVakalatnamaMr,
   courtTitle,
   standardDocuments,
   suitTypeOf,
@@ -245,7 +248,7 @@ function buildModel(kind: DocKind, c: CaseDetail, version: number, config: Offic
     officer: c.signatory_name ? { name: c.signatory_name, designation: c.signatory_designation, age: c.signatory_age } : null,
     defendants,
   };
-  if (kind === "vakalatnama") return buildVakalatnama({ ...captionInput, office });
+  if (kind === "vakalatnama") return (language === "mr" ? buildVakalatnamaMr : buildVakalatnama)({ ...captionInput, office });
   if (kind === "address_memo") return buildAddressMemo(captionInput);
   if (kind === "interim_application") {
     if (captionInput.suitType !== "commercial" || !c.urgent_interim_relief) {
@@ -253,7 +256,7 @@ function buildModel(kind: DocKind, c: CaseDetail, version: number, config: Offic
     }
     return buildInterimApplication({ ...captionInput, claimPaise: claim.totalPaise, filingDate: todayIST() });
   }
-  if (kind === "affidavit") return buildAffidavit(captionInput);
+  if (kind === "affidavit") return (language === "mr" ? buildAffidavitMr : buildAffidavit)(captionInput);
 
   const med = (c.mediations ?? []).find(
     (m): m is { outcome: "failed" | "non_starter"; report_path: string; report_date: string } =>
@@ -297,7 +300,7 @@ function buildModel(kind: DocKind, c: CaseDetail, version: number, config: Offic
   if (kind === "list_of_documents") return buildListOfDocuments({ ...captionInput, entries: standardDocuments(plaintInput) });
   if (kind === "bbe_certificate") return buildBbeCertificate({ ...plaintInput, place: court.district });
   if (kind === "efiling_sheet") return buildEfilingSheet(plaintInput);
-  return buildPlaint(plaintInput);
+  return (language === "mr" ? buildPlaintMr : buildPlaint)(plaintInput);
 }
 
 async function setCaseStatus(supabase: Supabase, c: { id: string; status: CaseStatus; needs_12a?: boolean }, to: CaseStatus) {
@@ -447,7 +450,7 @@ const SUIT_LOCKED: CaseStatus[] = ["notary_stamp", "efiling_ready", "filed", "li
 const SUIT_LOCKED_ERROR = "The plaint has gone to the notary or the court; it can no longer be changed here.";
 
 /** Papers that have a Marathi template; everything else is drafted in English. */
-const MARATHI_KINDS: ReadonlySet<DocKind> = new Set<DocKind>(["demand_notice"]);
+const MARATHI_KINDS: ReadonlySet<DocKind> = new Set<DocKind>(["demand_notice", "plaint", "vakalatnama", "affidavit"]);
 type DraftLanguage = "en" | "mr";
 
 /** Builds a document from case data and stores it as a new draft version (DOCX). */
@@ -503,7 +506,8 @@ export async function generateDraft(caseId: string, kindInput: string, languageI
   await supabase.from("drafts").update({ current_version: version, status: "draft" }).eq("id", draft.id);
 
   // (A new plaint version on an approved case sends it back to drafting: database trigger.)
-  const next = ADVANCES_TO[kind.data];
+  // The English papers are the ones filed: a Marathi plaint never moves the case (also a database rule).
+  const next = language === "en" || kind.data === "demand_notice" ? ADVANCES_TO[kind.data] : undefined;
   if (next) await setCaseStatus(supabase, c as CaseRow, next);
 
   revalidatePath(`/dashboard/cases/${caseId}`);
@@ -585,7 +589,7 @@ export async function submitForApproval(draftId: string): Promise<ActionResult> 
 
   const { data: d } = await supabase
     .from("drafts")
-    .select("id, case_id, doc_kind, status, current_version, cases(id, status, penal_interest_paise)")
+    .select("id, case_id, doc_kind, language, status, current_version, cases(id, status, penal_interest_paise)")
     .eq("id", draftId)
     .single();
   if (!d) return { ok: false, error: "Draft not found." };
@@ -601,7 +605,7 @@ export async function submitForApproval(draftId: string): Promise<ActionResult> 
   if (error || !updated?.length) return { ok: false, error: "You cannot submit this draft." };
 
   const c = one(d.cases) as CaseRow | null;
-  if (d.doc_kind === "plaint" && c) await setCaseStatus(supabase, c, "in_approval");
+  if (d.doc_kind === "plaint" && d.language === "en" && c) await setCaseStatus(supabase, c, "in_approval");
 
   revalidatePath(`/dashboard/cases/${d.case_id}`);
   revalidatePath("/dashboard/approvals");

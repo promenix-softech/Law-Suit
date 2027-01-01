@@ -7,7 +7,7 @@ import { getT } from "@/lib/lang";
 import { isPlatformAdmin, loadMonthlyUsage, loadOffice } from "@/lib/platform";
 import { createClient } from "@/lib/supabase/server";
 import { fmtDate } from "@/lib/ui";
-import { loadBillingPlans, loadInvoices } from "@/lib/platform-billing";
+import { gapsFor, loadBillingPlans, loadInvoices } from "@/lib/platform-billing";
 import { BillingPlanForm, IssueInvoiceForm } from "../invoice-controls";
 import { InvoiceTable } from "../invoice-table";
 import { InviteAdminControl, SchemeForm, SuspendControl } from "./office-controls";
@@ -65,7 +65,7 @@ export default async function PlatformOfficePage({ params, searchParams }: PageP
           </Link>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight">{office.name}</h1>
           <p className="muted mt-1 text-sm">
-            {t("Firm code")}: {office.firmCode ?? "—"} · {t("Since")} {fmtDate(office.createdAt)}
+            {t("Firm code")}: {office.firmCode ?? "—"} · {t("Since")} {fmtDate(office.createdAt, lang)}
           </p>
           <div className="mt-3">
             <SchemePills office={office} t={t} />
@@ -101,7 +101,7 @@ export default async function PlatformOfficePage({ params, searchParams }: PageP
           <h2 className="text-lg font-semibold">{t("Scheme")}</h2>
           {office.schemeUpdatedAt && (
             <p className="muted mt-1 text-xs">
-              {t("Last changed")}: {fmtDate(office.schemeUpdatedAt)}
+              {t("Last changed")}: {fmtDate(office.schemeUpdatedAt, lang)}
             </p>
           )}
           <div className="mt-4">
@@ -113,7 +113,7 @@ export default async function PlatformOfficePage({ params, searchParams }: PageP
           <section className="glass-card fade-up p-5" id="billing">
             <h2 className="text-lg font-semibold">{t("Prices and GST")}</h2>
             <p className="muted mt-1 text-sm">
-              {plan ? `${t("In force from")} ${fmtDate(plan.effectiveFrom)}. ${t("A new start date keeps the old prices for earlier months.")}` : t("No prices are set yet: an invoice needs them.")}
+              {plan ? `${t("In force from")} ${fmtDate(plan.effectiveFrom, lang)}. ${t("A new start date keeps the old prices for earlier months.")}` : t("No prices are set yet: an invoice needs them.")}
             </p>
             <div className="mt-4">
               <BillingPlanForm orgId={office.id} plan={plan} today={office.usage.today} lang={lang} />
@@ -125,7 +125,7 @@ export default async function PlatformOfficePage({ params, searchParams }: PageP
           <section className="glass-card fade-up p-5">
             <h2 className="text-lg font-semibold">{t("Invoices")}</h2>
             <div className="mt-4">
-              <IssueInvoiceForm orgId={office.id} lastMonth={lastMonth(office.usage.today)} today={office.usage.today} lang={lang} />
+              <IssueInvoiceForm orgId={office.id} lastMonth={lastMonth(office.usage.today)} today={office.usage.today} gaps={gapsFor(plan)} lang={lang} />
             </div>
             <div className="mt-6">
               <InvoiceTable rows={invoices} showOffice={false} t={t} lang={lang} />

@@ -4,16 +4,42 @@ plugins {
     id("com.android.application")
 }
 
+extra["releaseEnvPrefix"] = "CIVILSUITS"
+apply(from = "../../play-release.gradle.kts") // version and release signing
+
+@Suppress("UNCHECKED_CAST")
+val releaseSigning = extra["releaseSigning"] as Map<String, String>
+val appVersionCode = extra["appVersionCode"] as Int
+val appVersionName = extra["appVersionName"] as String
+
 android {
     namespace = "com.promenix.civilsuits"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.promenix.civilsuits"
         minSdk = 24
-        targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        targetSdk = 36
+        versionCode = appVersionCode
+        versionName = appVersionName
+    }
+
+    signingConfigs {
+        if (releaseSigning.isNotEmpty()) {
+            create("release") {
+                storeFile = file(releaseSigning.getValue("storeFile"))
+                storePassword = releaseSigning.getValue("storePassword")
+                keyAlias = releaseSigning.getValue("keyAlias")
+                keyPassword = releaseSigning.getValue("keyPassword")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            // Null without a key: assembleRelease is then unsigned and bundleRelease stops.
+            signingConfig = signingConfigs.findByName("release")
+        }
     }
 
     compileOptions {

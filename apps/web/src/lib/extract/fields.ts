@@ -27,7 +27,7 @@ export interface FieldDef {
 export const FIELDS: FieldDef[] = [
   { key: "borrower_name", label: "Borrower name", kind: "text", description: "Full name of the main borrower as written in the loan documents" },
   { key: "borrower_address", label: "Borrower address", kind: "text", description: "Residential or registered address of the main borrower" },
-  { key: "guarantor_name", label: "Guarantor name", kind: "text", description: "Full name of the guarantor, if any" },
+  { key: "guarantor_name", label: "Guarantor name", kind: "text", description: "Full name of the guarantor, if any. If there is more than one guarantor, list every name separated by semicolons" },
   { key: "bank_name", label: "Bank", kind: "text", description: "Name of the lending bank" },
   { key: "branch_name", label: "Branch", kind: "text", description: "Name of the bank branch that sanctioned the loan" },
   { key: "ifsc", label: "IFSC", kind: "ifsc", description: "IFSC code of the lending branch" },
@@ -40,7 +40,7 @@ export const FIELDS: FieldDef[] = [
   { key: "outstanding_amount", label: "Outstanding", kind: "amount", description: "Total amount outstanding as per the statement of account, in Indian rupees" },
   { key: "outstanding_as_on", label: "Outstanding as on", kind: "date", description: "Date as on which the outstanding amount is stated" },
   // Suit particulars the plaint prints; the drafter still verifies each one.
-  { key: "guarantor_address", label: "Guarantor address", kind: "text", description: "Residential address of the guarantor, if any" },
+  { key: "guarantor_address", label: "Guarantor address", kind: "text", description: "Residential address of the guarantor, if any. For more than one guarantor, one address each, in the same order, separated by semicolons" },
   { key: "loan_purpose", label: "Loan purpose", kind: "text", description: "Purpose for which the loan was sanctioned, as written in the sanction letter or agreement", maxLength: 200 },
   { key: "application_date", label: "Loan application date", kind: "date", description: "Date of the borrower's loan application, if stated" },
   { key: "tenure_months", label: "Tenure (months)", kind: "months", description: "Repayment period in months, or the number of monthly instalments" },
@@ -208,6 +208,7 @@ export function normalise(kind: FieldKind, raw: string): Normalised {
     }
     case "amount": {
       const p = parseAmountPaise(s);
+      if (p === 0) return { ok: false, reason: "The amount is zero" };
       return p != null ? { ok: true, stored: String(p) } : { ok: false, reason: "Not a valid amount" };
     }
     case "rate": {
