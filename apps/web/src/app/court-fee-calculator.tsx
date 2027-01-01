@@ -11,7 +11,7 @@ function compute(input: string, urgent: boolean) {
   try {
     fee = formatINR(maharashtraCourtFee(paise));
   } catch {
-    fee = "Pending legal verification (below ₹1 lakh)";
+    fee = "—";
   }
   const c = commercialCheck({ specifiedValuePaise: paise, lenderIsBank: true, urgentInterimRelief: urgent });
   return { fee, claim: formatINR(paise), ...c };

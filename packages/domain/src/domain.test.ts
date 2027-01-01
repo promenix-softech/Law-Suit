@@ -89,6 +89,11 @@ describe("commercialCheck", () => {
     expect(r.isCommercial).toBe(true);
     expect(r.needs12A).toBe(false);
   });
+  it("a bank debt of ₹20 lakh or more is the DRT's: no commercial suit, no 12A, no route to decide", () => {
+    const check = commercialCheck({ specifiedValuePaise: rupees(20_00_000), lenderIsBank: true });
+    expect(check).toEqual({ isCommercial: false, needs12A: false, needsStatementOfTruth: false });
+    expect(suitRoute(check, "summary_suit", null).decisionPending).toBe(false);
+  });
   it("below threshold is an ordinary suit", () => {
     expect(commercialCheck({ specifiedValuePaise: rupees(2_99_999), lenderIsBank: true }).isCommercial).toBe(false);
   });

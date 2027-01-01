@@ -100,7 +100,8 @@ export function buildOriginalApplication(input: OriginalApplicationInput): DocMo
   let n = 0;
   const fact = (text: string): Block => para(`5.${++n} ${text}`);
 
-  const facilityFacts = fs.flatMap((f, i): Block[] => [
+  // Called in place, so its paragraphs are numbered after the ones before it.
+  const facilityFacts = () => fs.flatMap((f, i): Block[] => [
     fact(
       `${i === 0 ? "At the request of" : "At the further request of"} ${D}, the Applicant sanctioned a ${f.facilityType}` +
         (f.sanctionAmountPaise != null ? ` of ${formatINR(f.sanctionAmountPaise)}` : "") +
@@ -169,7 +170,7 @@ export function buildOriginalApplication(input: OriginalApplicationInput): DocMo
     head("5. Facts of the case:"),
     para("The facts of the case are given below:"),
     fact(`The Applicant is a bank within the meaning of Section 2(d) of the Act. ${o.name}, ${o.designation}, is authorised to sign and file this application.`),
-    ...facilityFacts,
+    ...facilityFacts(),
     fact(
       `${D[0]!.toUpperCase()}${D.slice(1)} failed to repay as agreed` +
         (input.npaDate ? ` and the account was classified as a Non-Performing Asset on ${formatDateIN(input.npaDate)}` : "") +
@@ -202,7 +203,7 @@ export function buildOriginalApplication(input: OriginalApplicationInput): DocMo
       `(ii) The applicant seeks an order directing ${D} to disclose to the Tribunal particulars of other properties or assets owned by ${D}, on the ground that the estimated value of the securities and other assets stated in item 3A is not sufficient to recover the debt (Section 19(3A)(c)).`,
     ),
     gap("Keep (ii) only if the values in item 3A fall short of the debt."),
-    para("(iii) Affidavits of the witnesses on whose evidence the applicant proposes to rely are annexed."),
+    para("(iii) Affidavits of the witnesses, if any, on whose evidence the applicant proposes to rely are annexed."),
 
     head("8. Matter not pending with any other court, etc.:"),
     para(
@@ -258,6 +259,7 @@ export function buildDrtInterimApplication(input: DrtCaseInput): DocModel {
   if (!input.defendants.length) throw new Error("At least one defendant is required");
   const many = input.defendants.length > 1;
   const D = many ? "the Defendants" : "the Defendant";
+  const are = many ? "are" : "is";
   let n = 0;
   const p = (text: string): Block => para(`${++n}. ${text}`);
   const g = (text: string): Block => gap(`${++n}. ${text}`);
@@ -267,7 +269,7 @@ export function buildDrtInterimApplication(input: DrtCaseInput): DocModel {
     gap("Advocate to choose the provision: Section 19(13) for security and attachment, Section 19(18) for a receiver or commissioner. Section 19(12) was omitted in 2016. Delete this note from the final copy."),
     para("The Applicant above named states as under:"),
     p(`The Applicant has filed the accompanying Original Application for recovery of ${money(input.claimPaise)} due as on ${formatDateIN(input.claimAsOn)} from ${D}. Its contents may be read as part of this application.`),
-    g(`Facts showing that ${D}, with intent to obstruct, delay or frustrate the recovery, (i) is about to dispose of the property, or (ii) is about to remove it from the local limits of this Tribunal, or (iii) is likely to damage it or affect its value by misuse or by creating a third-party interest. Say what was seen, when and by whom, and annex the proof.`),
+    g(`Facts showing that ${D}, with intent to obstruct, delay or frustrate the recovery, (i) ${are} about to dispose of the property, or (ii) ${are} about to remove it from the local limits of this Tribunal, or (iii) ${are} likely to damage it or affect its value by misuse or by creating a third-party interest. Say what was seen, when and by whom, and annex the proof.`),
     p("The property to be attached and its estimated value are as follows:"),
     { kind: "table", head: ["No.", "Description of property and its location", "Owner", "Estimated value"], widths: [8, 46, 22, 24], rows: [["1", BLANK, BLANK, BLANK]] },
     gap("Complete the table from the bank's valuation. An attachment made without complying with Section 19(13) is void (Section 19(16))."),

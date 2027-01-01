@@ -47,7 +47,7 @@ node scripts/transcribe-audio.mjs note.m4a [--translate]   # voice note → text
 
 ## Legal-format rules
 See skills: `bank-suit-house-style` (the office format — follow it for every suit paper), `indian-civil-plaint`, `maharashtra-efiling-format`, `court-fee-maharashtra`, `marathi-legal-glossary`.
-Pending legal verification (do not hard-code until confirmed): BBE Act 2026 Second Schedule wording, court-fee slabs below ₹1 lakh, welfare-stamp amount.
+Where each legal rule and form comes from: `docs/legal-sources.md`. Every draft still needs an advocate; do not hard-code court fees of other states, DRT bench areas or commercial-court money limits.
 
 ## Definition of Done
 Tests green (unit + RLS), `security-reviewer` sign-off for anything touching auth/RLS/PII, docs updated, `docs/STATUS.md` updated.

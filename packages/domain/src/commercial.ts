@@ -1,3 +1,4 @@
+import { DRT_MIN_DEBT } from "./drtFee";
 import { assertPaise, rupees, type Paise } from "./money";
 
 /** Commercial Courts Act: specified value threshold (principal + interest to filing). */
@@ -20,7 +21,9 @@ export interface CommercialCheckResult {
 
 export function commercialCheck(input: CommercialCheckInput): CommercialCheckResult {
   assertPaise(input.specifiedValuePaise, "specifiedValuePaise");
-  const isCommercial = input.lenderIsBank && input.specifiedValuePaise >= COMMERCIAL_SPECIFIED_VALUE;
+  // A bank debt at the DRT limit or above is the Tribunal's alone (RDB Act s.18; Commercial Courts Act s.11).
+  const isCommercial =
+    input.lenderIsBank && input.specifiedValuePaise >= COMMERCIAL_SPECIFIED_VALUE && input.specifiedValuePaise < DRT_MIN_DEBT;
   return {
     isCommercial,
     needs12A: isCommercial && !input.urgentInterimRelief,

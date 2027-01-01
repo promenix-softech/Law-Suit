@@ -21,6 +21,11 @@ describe("buildOriginalApplication", () => {
     expect(text).not.toMatch(/^PART I/m);
   });
 
+  it("numbers the facts in the order they are printed", () => {
+    const nums = [...text.matchAll(/^5\.(\d+) /gm)].map((m) => Number(m[1]));
+    expect(nums).toEqual([1, 2, 3, 4]);
+  });
+
   it("states the fee computed in code and the debt in words", () => {
     expect(text).toContain("Application fee of ₹28,000.00");
     expect(text).toContain("₹25,40,000.00 (Rupees Twenty-Five Lakh Forty Thousand Only)");

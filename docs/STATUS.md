@@ -348,3 +348,12 @@ See `docs/open-questions.md`.
 - Court-fee slabs below ₹1 lakh; cap (₹3L vs ₹10L)
 - Advocates' Welfare Fund stamp amount (statute ₹20)
 - Order XXXVII exact averment; Marathi legal terms marked †
+
+## Done (legal templates and court fee, 2 Jan 2027, branch w-legal)
+- [x] Bank certificate in the Bankers' Books Evidence Act, 2026 forms (Second Schedule for computer records, First for ledgers); plaint, list of documents and DRT application cite the Act by filing date
+- [x] Maharashtra court fee from ₹1 up, with the ₹3 lakh maximum; other states say "not supported"; vakalatnama stamp amounts
+- [x] Route of the suit: from ₹3 lakh the approver records commercial / commercial summary / civil summary with a reason; until then commercial with 12A, and the plaint waits
+- [x] DRT Original Application in Form I (items 1 to 11 with 3A), DRT interim application (s.19(13)), commercial interim application (O.38 r.5, O.39 r.1(b)), statement of truth in the prescribed words
+- [x] `docs/legal-sources.md`: source of every rule and how it was read
+- Migration `20270102000000_suit_route.sql` must be applied BEFORE this code is deployed: the case page reads its columns
+- Pending: advocate's review of every draft; DRT vakalatnama and index; DRT Regulations 2024 layout per bench

@@ -2808,6 +2808,87 @@ select pg_temp.expect(
   'issuing an invoice is in the office''s audit chain, by the super admin');
 rollback;
 
+-- ---------------------------------------------------------------- route of a suit (20270102000000)
+begin;
+update public.cases set assigned_approver = '00000000-0000-0000-0000-0000000000a1'
+  where id = 'c0000000-0000-0000-0000-000000000002';
+insert into public.cases (id, org_id, case_no_internal, assigned_drafter, assigned_approver, created_by, claim_amount_paise,
+                          suit_type, is_commercial, needs_12a)
+  values ('c0000000-0000-0000-0000-0000000000e1', '11111111-1111-1111-1111-111111111111', 'CS-ROUTE',
+          '00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000000a',
+          50000000, 'summary_o37', true, true);
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000d2');
+do $$
+begin
+  perform public.set_suit_route('c0000000-0000-0000-0000-0000000000e1', 'summary_civil', 'Personal loan, not commercial');
+  raise exception 'FAIL: a drafter decided the route';
+exception when insufficient_privilege then
+  raise notice 'ok - a drafter cannot decide the route';
+end $$;
+do $$
+begin
+  update public.cases set suit_route = 'commercial' where id = 'c0000000-0000-0000-0000-0000000000e1';
+  raise exception 'FAIL: a drafter wrote the route';
+exception when insufficient_privilege then
+  raise notice 'ok - a drafter cannot write the route directly';
+end $$;
+do $$
+begin
+  update public.cases set needs_12a = false where id = 'c0000000-0000-0000-0000-0000000000e1';
+  raise exception 'FAIL: a drafter dropped Section 12A';
+exception when insufficient_privilege then
+  raise notice 'ok - a drafter cannot drop Section 12A';
+end $$;
+update public.cases set claim_amount_paise = 20000000, needs_12a = false, is_commercial = false
+  where id = 'c0000000-0000-0000-0000-0000000000e1';
+select pg_temp.expect((select not needs_12a from public.cases where id = 'c0000000-0000-0000-0000-0000000000e1'),
+  'Section 12A goes when the claim falls below Rs 3 lakh');
+update public.cases set claim_amount_paise = 50000000, needs_12a = true, is_commercial = true
+  where id = 'c0000000-0000-0000-0000-0000000000e1';
+update public.cases set claim_amount_paise = 250000000, needs_12a = false, is_commercial = false
+  where id = 'c0000000-0000-0000-0000-0000000000e1';
+select pg_temp.expect((select not needs_12a from public.cases where id = 'c0000000-0000-0000-0000-0000000000e1'),
+  'Section 12A goes when the claim reaches the DRT limit');
+update public.cases set claim_amount_paise = 50000000, needs_12a = true, is_commercial = true
+  where id = 'c0000000-0000-0000-0000-0000000000e1';
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a1');
+do $$
+begin
+  perform public.set_suit_route('c0000000-0000-0000-0000-0000000000e1', 'summary_civil', 'no');
+  raise exception 'FAIL: no reason was asked';
+exception when check_violation then
+  raise notice 'ok - leaving mediation out needs a reason';
+end $$;
+select public.set_suit_route('c0000000-0000-0000-0000-0000000000e1', 'summary_civil', 'Personal loan; not a commercial dispute');
+select pg_temp.expect(
+  (select suit_type = 'summary_o37' and not is_commercial and not needs_12a and suit_route_at is not null
+          and suit_route_by = '00000000-0000-0000-0000-0000000000a1'
+   from public.cases where id = 'c0000000-0000-0000-0000-0000000000e1'),
+  'the approver decides the route; who and when are recorded');
+select public.set_suit_route('c0000000-0000-0000-0000-0000000000e1', 'commercial_summary', null);
+select pg_temp.expect(
+  (select suit_type = 'summary_o37' and is_commercial and needs_12a from public.cases where id = 'c0000000-0000-0000-0000-0000000000e1'),
+  'a commercial summary suit keeps Section 12A');
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000b9');
+do $$
+begin
+  perform public.set_suit_route('c0000000-0000-0000-0000-0000000000e1', 'commercial', null);
+  raise exception 'FAIL: another office decided the route';
+exception when insufficient_privilege then
+  raise notice 'ok - another office''s admin cannot decide the route';
+end $$;
+reset role;
+update public.cases set status = 'in_approval' where id = 'c0000000-0000-0000-0000-0000000000e1';
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a1');
+do $$
+begin
+  perform public.set_suit_route('c0000000-0000-0000-0000-0000000000e1', 'commercial', null);
+  raise exception 'FAIL: route changed during approval';
+exception when object_not_in_prerequisite_state then
+  raise notice 'ok - the route is fixed once the plaint is in approval';
+end $$;
+rollback;
+
 select pg_temp.expect(
   not exists (select 1 from pg_tables where schemaname = 'public' and not rowsecurity),
   'RLS enabled on every public table');

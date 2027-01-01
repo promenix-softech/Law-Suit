@@ -55,7 +55,7 @@ export function SettingsForm({ initial }: { initial: SettingsFormValues }) {
         <label className="block">
           <span className="label">Bank recovery suits are filed as</span>
           <select value={v.forum} onChange={(e) => setV({ ...v, forum: e.target.value as SettingsFormValues["forum"] })} className="input-glass mt-1">
-            <option value="summary_suit">Order XXXVII summary suit in the civil court (office practice)</option>
+            <option value="summary_suit">Order XXXVII summary suit (from ₹3 lakh the advocate confirms the route on each case)</option>
             <option value="commercial">Commercial suit with Sec 12A mediation from ₹3 lakh</option>
           </select>
         </label>

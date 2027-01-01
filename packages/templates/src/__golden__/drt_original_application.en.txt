@@ -70,9 +70,9 @@ The applicant further declares that the application is within the limitation pre
 
 The facts of the case are given below:
 
-5.2 The Applicant is a bank within the meaning of Section 2(d) of the Act. NEHA DEMO DESHMUKH, Chief Manager, is authorised to sign and file this application.
+5.1 The Applicant is a bank within the meaning of Section 2(d) of the Act. NEHA DEMO DESHMUKH, Chief Manager, is authorised to sign and file this application.
 
-5.1 At the request of the Defendants, the Applicant sanctioned a Term Loan of ₹22,00,000.00 on 14-03-2022, carrying interest at 10.50% per annum, in loan account no. XXXXXX4021. The Defendants executed the following loan and security documents:
+5.2 At the request of the Defendants, the Applicant sanctioned a Term Loan of ₹22,00,000.00 on 14-03-2022, carrying interest at 10.50% per annum, in loan account no. XXXXXX4021. The Defendants executed the following loan and security documents:
 
 a) Term Loan Agreement dated 16-03-2022;
 b) Deed of Guarantee dated 16-03-2022;
@@ -103,7 +103,7 @@ e) such other relief be granted as this Tribunal deems fit.
 
 [[LEGAL_REVIEW]] Keep (ii) only if the values in item 3A fall short of the debt.
 
-(iii) Affidavits of the witnesses on whose evidence the applicant proposes to rely are annexed.
+(iii) Affidavits of the witnesses, if any, on whose evidence the applicant proposes to rely are annexed.
 
 8. Matter not pending with any other court, etc.:
 

@@ -21,6 +21,8 @@ export interface InterimApplicationInput extends CaptionInput {
 export function buildInterimApplication(input: InterimApplicationInput): DocModel {
   if (!isCommercialSuit(input)) throw new Error("Interim application template is for commercial suits");
   const D = defs(input);
+  const many = input.defendants.length > 1;
+  const are = many ? "are" : "is";
   let n = 0;
   const p = (text: string): Block => ({ kind: "para", text: `${++n}. ${text}` });
   const g = (text: string): Block => ({ kind: "para", legalReview: true, text: `${++n}. ${text}` });
@@ -37,7 +39,7 @@ export function buildInterimApplication(input: InterimApplicationInput): DocMode
     note("Advocate to confirm the provision relied on and strike out what does not apply. Delete this note from the final copy."),
     { kind: "para", text: "The Applicant / Plaintiff above named states as under:" },
     p(`The Plaintiff has filed the accompanying commercial suit for recovery of ${formatINR(input.claimPaise)} with interest and costs. The contents of the plaint are not repeated for brevity and may be read as part of this application.`),
-    g(`Facts showing that ${D}, with intent to obstruct or delay the execution of any decree, (a) is about to dispose of the whole or any part of the property, or (b) is about to remove it from the local limits of this Court's jurisdiction; or threatens or intends to remove or dispose of property with a view to defrauding creditors. Say what was seen, when and by whom, and annex the proof.`),
+    g(`Facts showing that ${D}, with intent to obstruct or delay the execution of any decree, (a) ${are} about to dispose of the whole or any part of the property, or (b) ${are} about to remove it from the local limits of this Court's jurisdiction; or ${many ? "threaten or intend" : "threatens or intends"} to remove or dispose of property with a view to defrauding creditors. Say what was seen, when and by whom, and annex the proof.`),
     p("The property required to be attached and its estimated value are as follows:"),
     { kind: "table", head: ["No.", "Description of property", "Owner", "Estimated value"], widths: [8, 46, 22, 24], rows: [["1", BLANK, BLANK, BLANK]] },
     note("Order XXXVIII Rule 5(2) requires the property and its estimated value. An attachment without compliance with Rule 5(1) is void (Rule 5(4))."),

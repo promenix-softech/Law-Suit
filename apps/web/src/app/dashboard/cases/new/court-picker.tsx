@@ -28,11 +28,16 @@ function whereToFileMr(choice: CourtChoice, claimPaise: number | null, district:
       : choice.courtType === "drt"
         ? `${amount}: ₹20 लाख किंवा अधिक बँक कर्ज — Debts Recovery Tribunal (RDB Act, 1993).`
         : choice.courtType === "commercial"
-          ? `${amount}: commercial suit (₹3 लाख किंवा अधिक, Commercial Courts Act, 2015)${choice.needs12A ? "; आधी कलम 12A मध्यस्थी." : "; तातडीची अंतरिम मागणी असल्याने 12A मध्यस्थी नाही."}`
+          ? `${amount}: commercial ${choice.suitType === "summary_o37" ? "summary suit, Order XXXVII CPC" : "suit"} (₹3 लाख किंवा अधिक, Commercial Courts Act, 2015)${choice.needs12A ? "; आधी कलम 12A मध्यस्थी." : "; तातडीची अंतरिम मागणी असल्याने 12A मध्यस्थी नाही."}`
           : choice.suitType === "summary_o37"
             ? `${amount}: दिवाणी न्यायालयात Order XXXVII CPC खालील summary suit (office चे setting).`
             : `${amount}: दिवाणी दावा.`;
   const notes: string[] = [];
+  if (choice.flags.routeDecision) {
+    notes.push(
+      "मार्ग: commercial suit, commercial summary suit की (commercial dispute नसेल तर) दिवाणी न्यायालयात summary suit, हे वकील प्रकरणाच्या पानावर नोंदवतात. तोपर्यंत प्रकरण commercial धरलं जातं.",
+    );
+  }
   if (choice.flags.place) {
     notes.push(
       "ठिकाण: कर्जदार राहतो किंवा व्यवसाय करतो तेथे, किंवा दाव्याचे कारण घडले तेथे (साधारणपणे कर्ज देणारी शाखा) दावा दाखल होतो — CPC कलम 20. जिल्हा तुम्ही निवडता; वकील निश्चित करतात.",
