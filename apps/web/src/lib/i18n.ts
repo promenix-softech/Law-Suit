@@ -4,6 +4,10 @@
  * marked † there are kept in English here until the advocate confirms them.
  */
 
+import { MR_CASE } from "./i18n-case";
+import { MR_MESSAGE_PATTERNS, MR_MESSAGES } from "./i18n-messages";
+import { MR_SCREENS } from "./i18n-screens";
+
 export type Lang = "en" | "mr";
 export const LANG_COOKIE = "lang";
 export const isLang = (v: unknown): v is Lang => v === "en" || v === "mr";
@@ -804,6 +808,26 @@ const MR: Record<string, string> = {
 
 export type T = (en: string) => string;
 
+// MR last: a term already settled there wins over a later file.
+const ALL: Record<string, string> = { ...MR_MESSAGES, ...MR_SCREENS, ...MR_CASE, ...MR };
+/** Own keys only: a label like "constructor" must not reach Object.prototype. */
+const marathi = (en: string): string | undefined => (Object.hasOwn(ALL, en) ? ALL[en] : undefined);
+
 export function translator(lang: Lang): T {
-  return lang === "mr" ? (en) => MR[en] ?? en : (en) => en;
+  return lang === "mr" ? (en) => marathi(en) ?? en : (en) => en;
+}
+
+/** For messages returned by server actions: whole text first, then the ones with a number or name in them. */
+export function messageTranslator(lang: Lang): T {
+  const t = translator(lang);
+  if (lang !== "mr") return t;
+  return (en) => {
+    const whole = marathi(en);
+    if (whole !== undefined) return whole;
+    for (const [re, mr] of MR_MESSAGE_PATTERNS) {
+      const m = re.exec(en);
+      if (m) return mr(m, t);
+    }
+    return en;
+  };
 }

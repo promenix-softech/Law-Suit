@@ -1,5 +1,5 @@
 /** Shared display helpers for statuses (labels + pill colour classes from globals.css). */
-import type { T } from "./i18n";
+import type { Lang, T } from "./i18n";
 
 const CASE: Record<string, [label: string, tone: string]> = {
   bank_call: ["Bank call", "pill-neutral"],
@@ -31,9 +31,12 @@ const localise = ([label, tone]: [string, string], t?: T): [string, string] => [
 export const caseStatus = (s: string, t?: T) => localise(CASE[s] ?? [s.replaceAll("_", " "), "pill-neutral"], t);
 export const draftStatus = (s: string, t?: T) => localise(DRAFT[s] ?? [s, "pill-neutral"], t);
 
-export const fmtDate = (d: string | null | undefined) =>
+/** Western digits in both languages (glossary rule); only the month name changes. */
+const DATE_LOCALE: Record<Lang, string> = { en: "en-IN", mr: "mr-IN-u-nu-latn" };
+
+export const fmtDate = (d: string | null | undefined, lang: Lang = "en") =>
   d
-    ? new Date(d).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric" })
+    ? new Date(d).toLocaleDateString(DATE_LOCALE[lang], { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric" })
     : "—";
 
 /** Today's calendar date in IST, as YYYY-MM-DD. */
@@ -59,4 +62,4 @@ const DOC_LABEL: Record<string, string> = {
 };
 
 /** A paper's name as people say it ("Bankers' Books certificate", not "Bbe certificate"). */
-export const docLabel = (kind: string) => DOC_LABEL[kind] ?? title(kind);
+export const docLabel = (kind: string, t?: T) => localise([DOC_LABEL[kind] ?? title(kind), ""], t)[0];
