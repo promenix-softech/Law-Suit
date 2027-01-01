@@ -47,7 +47,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -73,7 +72,8 @@ import com.promenix.civilsuitsfield.noteProblem
 fun TaskDetailScreen(task: FieldTask, state: UiState, vm: AppViewModel, onBack: () -> Unit) {
     var note by rememberSaveable(task.id) { mutableStateOf("") }
     val context = LocalContext.current
-    var pendingUri by remember { mutableStateOf<Uri?>(null) }
+    // Saved, so the photo still arrives if the phone rotates or folds while the camera is open.
+    var pendingUri by rememberSaveable { mutableStateOf<Uri?>(null) }
     val takePicture = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
         val uri = pendingUri
         if (saved && uri != null) vm.attachProof(task.id, uri)
@@ -94,6 +94,7 @@ fun TaskDetailScreen(task: FieldTask, state: UiState, vm: AppViewModel, onBack: 
             Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp),
         ) {
